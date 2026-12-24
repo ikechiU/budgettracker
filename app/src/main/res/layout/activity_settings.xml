@@ -425,6 +425,20 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- The free rates service requires this credit -->
+            <TextView
+                android:id="@+id/tvRatesCredit"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="-12dp"
+                android:layout_marginBottom="12dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:text="@string/rates_credit"
+                android:textColor="@color/blue_500"
+                android:textSize="14sp" />
+
             <!-- ── About section ─────────────────────────────────────────── -->
             <TextView
                 android:layout_width="wrap_content"

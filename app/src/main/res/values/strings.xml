@@ -26,4 +26,5 @@
     <string name="yesterday">Yesterday</string>
     <string name="pick_date">Pick a date</string>
     <string name="note_hint">Add a note (optional)</string>
+    <string name="rates_credit"><u>Rates By Exchange Rate API</u></string>
 </resources>

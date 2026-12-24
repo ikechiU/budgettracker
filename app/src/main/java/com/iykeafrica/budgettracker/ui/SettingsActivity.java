@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -148,6 +149,10 @@ public class SettingsActivity extends AppCompatActivity {
 
         layoutWatchedCurrencies = findViewById(R.id.layoutWatchedCurrencies);
         findViewById(R.id.btnAddCurrency).setOnClickListener(v -> addWatchCurrency());
+        findViewById(R.id.tvRatesCredit).setOnClickListener(v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.exchangerate-api.com"))); }
+            catch (ActivityNotFoundException e) { say("This phone has no web browser"); }
+        });
         findViewById(R.id.btnBackup).setOnClickListener(v -> pick(saveBackup, "budget-backup-" + Dates.today() + ".json"));
         findViewById(R.id.btnExport).setOnClickListener(v -> pick(saveSheet, "expenses-" + Dates.today() + ".csv"));
         findViewById(R.id.btnRestore).setOnClickListener(v -> pick(openBackup, new String[]{"*/*"}));
