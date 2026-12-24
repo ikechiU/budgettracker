@@ -51,6 +51,9 @@ public interface ExpenseDao {
     @Query("SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE userId = :userId")
     double getGrandTotal(String userId);
 
+    @Query("SELECT id FROM expenses WHERE userId = :userId")
+    List<String> getAllIds(String userId);
+
     /** Returns spend per category for a given month — used to build BudgetSummary. */
     @Query("SELECT category, SUM(amount) AS total FROM expenses " +
             "WHERE userId = :userId AND substr(date, 1, 7) = :monthYear " +

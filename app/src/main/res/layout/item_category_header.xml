@@ -50,7 +50,7 @@
                 android:id="@+id/ivChevron"
                 android:layout_width="18dp"
                 android:layout_height="18dp"
-                android:src="@android:drawable/arrow_down_float"
+                android:src="@drawable/ic_chevron_down"
                 android:tint="@color/text_secondary"
                 android:contentDescription="Expand" />
         </LinearLayout>

@@ -150,6 +150,26 @@
                     </LinearLayout>
                 </androidx.cardview.widget.CardView>
 
+                <!-- Currency chip strip (visible when 2+ watch currencies) -->
+                <HorizontalScrollView
+                    android:id="@+id/scrollChips"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_marginTop="8dp"
+                    android:scrollbars="none"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:id="@+id/chipContainer"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:padding="2dp" />
+
+                </HorizontalScrollView>
+
                 <!-- Expense count label -->
                 <TextView
                     android:id="@+id/tvExpenseCount"
@@ -181,59 +201,83 @@
                     android:textSize="20sp"
                     android:textStyle="bold" />
 
+                <!-- Declared first = renders rightmost. Each subsequent button renders one step left. -->
+
+                <ImageButton
+                    android:id="@+id/btnSettings"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_gravity="end"
+                    android:layout_marginEnd="4dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Settings"
+                    android:src="@drawable/ic_settings"
+                    android:tint="#FFFFFF" />
+
+                <ImageButton
+                    android:id="@+id/btnDarkMode"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_gravity="end"
+                    android:layout_marginEnd="2dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Toggle dark mode"
+                    android:src="@drawable/ic_dark_mode"
+                    android:tint="#FFFFFF" />
+
                 <ProgressBar
                     android:id="@+id/progressBarSync"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:layout_gravity="end"
-                    android:layout_marginEnd="16dp"
+                    android:layout_marginEnd="2dp"
                     android:indeterminateTint="#FFFFFF"
                     android:visibility="gone" />
 
-                <!-- Toggle By Month / By Category -->
                 <ImageButton
-                    android:id="@+id/btnToggleView"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:id="@+id/btnRefresh"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:layout_gravity="end"
-                    android:layout_marginEnd="4dp"
+                    android:layout_marginEnd="2dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Toggle view"
-                    android:src="@drawable/ic_swap_horiz"
-                    android:tint="#FFFFFF" />
-
-                <!-- Set Budget -->
-                <ImageButton
-                    android:id="@+id/btnSetBudget"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="4dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Set budget"
-                    android:src="@drawable/ic_savings"
+                    android:contentDescription="Sync"
+                    android:src="@drawable/ic_sync"
                     android:tint="#FFFFFF" />
 
                 <ImageButton
                     android:id="@+id/btnFilter"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:layout_gravity="end"
-                    android:layout_marginEnd="4dp"
+                    android:layout_marginEnd="2dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Filter Month"
                     android:src="@drawable/ic_calendar_month"
                     android:tint="#FFFFFF" />
 
+                <!-- Set Budget -->
                 <ImageButton
-                    android:id="@+id/btnRefresh"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:id="@+id/btnSetBudget"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:layout_gravity="end"
-                    android:layout_marginEnd="8dp"
+                    android:layout_marginEnd="2dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Sync"
-                    android:src="@drawable/ic_sync"
+                    android:contentDescription="Set budget"
+                    android:src="@drawable/ic_savings"
+                    android:tint="#FFFFFF" />
+
+                <!-- Toggle By Month / By Category -->
+                <ImageButton
+                    android:id="@+id/btnToggleView"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_gravity="end"
+                    android:layout_marginEnd="2dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Toggle view"
+                    android:src="@drawable/ic_swap_horiz"
                     android:tint="#FFFFFF" />
 
             </androidx.appcompat.widget.Toolbar>
@@ -246,16 +290,46 @@
         android:layout_height="match_parent"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
-        <TextView
-            android:id="@+id/tvEmpty"
+        <LinearLayout
+            android:id="@+id/layoutEmpty"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:orientation="vertical"
             android:gravity="center"
-            android:padding="48dp"
-            android:text="No expenses yet.\nTap + to add your first one!"
-            android:textColor="@color/text_secondary"
-            android:textSize="15sp"
-            android:visibility="gone" />
+            android:paddingTop="48dp"
+            android:paddingBottom="48dp"
+            android:paddingStart="32dp"
+            android:paddingEnd="32dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="120dp"
+                android:layout_height="120dp"
+                android:src="@drawable/ic_empty_state"
+                android:layout_marginBottom="20dp"
+                android:contentDescription="No expenses" />
+
+            <TextView
+                android:id="@+id/tvEmpty"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="No expenses yet"
+                android:textColor="@color/text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:gravity="center" />
+
+            <TextView
+                android:id="@+id/tvEmptySub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Tap + to add your first expense"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp"
+                android:gravity="center" />
+
+        </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recyclerView"

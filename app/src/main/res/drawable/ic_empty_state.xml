@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <!-- Wallet body -->
+    <path
+        android:pathData="M20,70 Q20,55 35,55 L165,55 Q180,55 180,70 L180,155 Q180,170 165,170 L35,170 Q20,170 20,155 Z"
+        android:fillColor="#EEF2FF"
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="4"
+        android:strokeLineJoin="round" />
+
+    <!-- Wallet header divider -->
+    <path
+        android:pathData="M20,88 H180"
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="3" />
+
+    <!-- Coin pocket (right panel) -->
+    <path
+        android:pathData="M132,88 H180 V170 H132 Z"
+        android:fillColor="#E2E8F0"
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round" />
+
+    <!-- Empty content lines (left panel) -->
+    <path
+        android:pathData="M32,110 H118"
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="7"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M32,128 H98"
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="7"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M32,146 H78"
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="7"
+        android:strokeLineCap="round" />
+
+    <!-- Coin circle in pocket -->
+    <path
+        android:pathData="M140,128 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0"
+        android:fillColor="#CBD5E1"
+        android:strokeColor="#94A3B8"
+        android:strokeWidth="2" />
+
+    <!-- Plus sign in coin -->
+    <path
+        android:pathData="M156,118 V138 M146,128 H166"
+        android:strokeColor="#64748B"
+        android:strokeWidth="4"
+        android:strokeLineCap="round" />
+
+    <!-- Blue FAB-hint badge (top right) -->
+    <path
+        android:pathData="M135,38 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0"
+        android:fillColor="#1B6CA8" />
+    <path
+        android:pathData="M155,26 V50 M143,38 H167"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+
+</vector>

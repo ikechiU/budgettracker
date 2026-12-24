@@ -10,14 +10,14 @@
         android:layout_height="4dp"
         android:layout_gravity="center"
         android:layout_marginBottom="16dp"
-        android:background="#DDDDDD" />
+        android:background="@color/handle" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
         android:text="Select Month"
-        android:textColor="#191C20"
+        android:textColor="@color/text_primary"
         android:textSize="18sp"
         android:textStyle="bold" />
 

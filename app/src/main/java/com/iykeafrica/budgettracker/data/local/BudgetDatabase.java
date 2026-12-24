@@ -11,7 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 
 @Database(
     entities = {Expense.class, MonthlyBudget.class, CategoryBudget.class},
-    version  = 6,
+    version  = 8,
     exportSchema = false
 )
 public abstract class BudgetDatabase extends RoomDatabase {
@@ -66,6 +66,22 @@ public abstract class BudgetDatabase extends RoomDatabase {
         }
     };
 
+    static final Migration MIGRATION_6_7 = new Migration(6, 7) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE expenses ADD COLUMN baseCurrencyCode TEXT DEFAULT ''");
+            db.execSQL("ALTER TABLE expenses ADD COLUMN entryRate REAL NOT NULL DEFAULT 1");
+        }
+    };
+
+    static final Migration MIGRATION_7_8 = new Migration(7, 8) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            // 0 means "same as primary" (no foreign-currency original to show)
+            db.execSQL("ALTER TABLE expenses ADD COLUMN originalAmount REAL NOT NULL DEFAULT 0");
+        }
+    };
+
     static final Migration MIGRATION_2_3 = new Migration(2, 3) {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase db) {
@@ -98,7 +114,7 @@ public abstract class BudgetDatabase extends RoomDatabase {
                                     BudgetDatabase.class,
                                     "budget_tracker.db"
                             )
-                            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                             .build();
                 }
             }

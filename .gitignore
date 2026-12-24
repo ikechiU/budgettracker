@@ -15,4 +15,4 @@
 .cxx
 local.properties
 .claude
-/app/release
+/app/release/**

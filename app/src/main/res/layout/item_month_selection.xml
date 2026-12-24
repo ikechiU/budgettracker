@@ -7,5 +7,5 @@
     android:clickable="true"
     android:focusable="true"
     android:padding="16dp"
-    android:textColor="#191C20"
+    android:textColor="@color/text_primary"
     android:textSize="16sp" />

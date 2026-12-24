@@ -8,7 +8,9 @@
     app:cardCornerRadius="14dp"
     app:cardElevation="2dp"
     app:cardBackgroundColor="@color/surface_card"
-    app:strokeWidth="0dp">
+    app:strokeWidth="0dp"
+    android:clickable="true"
+    android:focusable="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -104,6 +106,16 @@
                 android:textSize="16sp"
                 android:textStyle="bold"
                 android:textColor="@color/blue_500" />
+
+            <TextView
+                android:id="@+id/tvConversionTag"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textSize="10sp"
+                android:textColor="@color/text_secondary"
+                android:textStyle="italic"
+                android:visibility="gone" />
 
             <ImageButton
                 android:id="@+id/btnDelete"

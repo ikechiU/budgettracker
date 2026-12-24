@@ -1,9 +1,11 @@
 <resources>
-    <style name="Theme.BudgetTracker" parent="Theme.MaterialComponents.Light.NoActionBar">
-        <item name="colorPrimary">#1B6CA8</item>
-        <item name="colorPrimaryVariant">#0D47A1</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorSecondary">#1B6CA8</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
+    <style name="Theme.BudgetTracker" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/blue_500</item>
+        <item name="colorPrimaryVariant">@color/blue_900</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/blue_500</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="android:windowBackground">@color/bg_screen</item>
+        <item name="bottomSheetDialogTheme">@style/Theme.BudgetTracker.BottomSheet</item>
     </style>
 </resources>

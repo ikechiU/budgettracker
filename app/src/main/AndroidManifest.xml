@@ -15,6 +15,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.BudgetTracker">
         <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
+        <activity
             android:name=".ui.MainActivity"
             android:exported="true">
             <intent-filter>

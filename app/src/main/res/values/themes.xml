@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.BudgetTracker" parent="Theme.MaterialComponents.Light.NoActionBar">
+    <style name="Theme.BudgetTracker" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">@color/blue_500</item>
         <item name="colorPrimaryVariant">@color/blue_900</item>
         <item name="colorOnPrimary">@color/white</item>
@@ -10,7 +10,7 @@
     </style>
 
     <style name="Theme.BudgetTracker.BottomSheet"
-        parent="Theme.Material3.Light.BottomSheetDialog">
+        parent="Theme.Material3.DayNight.BottomSheetDialog">
         <item name="android:windowIsFloating">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

@@ -23,9 +23,11 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -38,19 +40,32 @@ public class ExpenseRepository {
 
     private static final String TAG = "ExpenseRepository";
 
-    private final ExpenseDao expenseDao;
-    private final BudgetDao  budgetDao;
-    private final String     appsScriptUrl;
-    private final String     userId;
+    private final ExpenseDao      expenseDao;
+    private final BudgetDao       budgetDao;
+    private final UserPreferences userPrefs;
+    private final String          userId;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     public ExpenseRepository(Application application) {
-        BudgetDatabase db  = BudgetDatabase.getInstance(application);
-        this.expenseDao    = db.expenseDao();
-        this.budgetDao     = db.budgetDao();
-        this.appsScriptUrl = BuildConfig.APPS_SCRIPT_URL;
-        this.userId        = new UserPreferences(application).getDeviceId();
+        BudgetDatabase db = BudgetDatabase.getInstance(application);
+        this.expenseDao   = db.expenseDao();
+        this.budgetDao    = db.budgetDao();
+        this.userPrefs    = new UserPreferences(application);
+        this.userId       = userPrefs.getDeviceId();
         Log.d(TAG, "Repository initialised for userId: " + userId);
+    }
+
+    private boolean isSyncEnabled() {
+        return userPrefs.getSyncMode() != UserPreferences.SYNC_LOCAL;
+    }
+
+    /** Returns the active script URL based on sync mode. */
+    private String getAppsScriptUrl() {
+        if (userPrefs.getSyncMode() == UserPreferences.SYNC_CUSTOM) {
+            String saved = userPrefs.getAppsScriptUrl();
+            if (saved != null && !saved.isEmpty()) return saved;
+        }
+        return BuildConfig.APPS_SCRIPT_URL;
     }
 
     // ── Expenses — read ────────────────────────────────────────────────────
@@ -74,9 +89,13 @@ public class ExpenseRepository {
     // ── Expenses — write ───────────────────────────────────────────────────
 
     public void addExpense(String title, double amount, String date,
-                           String category, String notes) {
+                           String category, String notes,
+                           String baseCurrencyCode, double entryRate, double originalAmount) {
         String id = UUID.randomUUID().toString();
         Expense expense = new Expense(id, userId, title, amount, date, category, notes, false);
+        expense.setBaseCurrencyCode(baseCurrencyCode);
+        expense.setEntryRate(entryRate);
+        expense.setOriginalAmount(originalAmount);
 
         executor.execute(() -> {
             expenseDao.upsert(expense);
@@ -93,6 +112,8 @@ public class ExpenseRepository {
     }
 
     public void deleteExpense(Expense expense) {
+        // Record the ID before deleting so syncFromSheets can't resurrect it
+        userPrefs.addDeletedExpenseId(expense.getId());
         executor.execute(() -> {
             expenseDao.deleteById(expense.getId());
             deleteExpenseFromSheets(expense.getId());
@@ -135,8 +156,9 @@ public class ExpenseRepository {
     // ── Sync ───────────────────────────────────────────────────────────────
 
     public void syncFromSheets(Runnable onComplete) {
+        if (!isSyncEnabled()) { notifyComplete(onComplete); return; }
         SheetsApiClient.getService()
-                .fetchExpenses(appsScriptUrl, userId)
+                .fetchExpenses(getAppsScriptUrl(), userId)
                 .enqueue(new Callback<FetchResponse>() {
                     @Override
                     public void onResponse(Call<FetchResponse> call,
@@ -152,18 +174,34 @@ public class ExpenseRepository {
                             notifyComplete(onComplete);
                             return;
                         }
-                        List<Expense> myExpenses = new ArrayList<>();
+                        List<Expense> sheetExpenses = new ArrayList<>();
                         for (SheetExpense se : body.getExpenses()) {
                             if (userId.equals(se.getUserId())) {
-                                myExpenses.add(new Expense(
+                                Expense exp = new Expense(
                                         se.getId(), se.getUserId(), se.getTitle(),
                                         se.getAmount(), normalizeDate(se.getDate()),
-                                        se.getCategory(), "", true));
+                                        se.getCategory(), "", true);
+                                exp.setBaseCurrencyCode(se.getBaseCurrencyCode());
+                                exp.setOriginalAmount(se.getOriginalAmount());
+                                sheetExpenses.add(exp);
                             }
                         }
                         executor.execute(() -> {
-                            expenseDao.upsertAll(myExpenses);
-                            Log.d(TAG, "syncFromSheets: upserted " + myExpenses.size() + " rows");
+                            // Only insert expenses from Sheets that are genuinely new —
+                            // never overwrite local records (local is authoritative) and
+                            // never resurrect expenses the user deleted.
+                            Set<String> deletedIds = userPrefs.getDeletedExpenseIds();
+                            Set<String> localIds   = new HashSet<>(expenseDao.getAllIds(userId));
+                            List<Expense> toInsert = new ArrayList<>();
+                            for (Expense exp : sheetExpenses) {
+                                if (!deletedIds.contains(exp.getId())
+                                        && !localIds.contains(exp.getId())) {
+                                    toInsert.add(exp);
+                                }
+                            }
+                            if (!toInsert.isEmpty()) expenseDao.upsertAll(toInsert);
+                            Log.d(TAG, "syncFromSheets: inserted " + toInsert.size()
+                                    + " new of " + sheetExpenses.size() + " sheet rows");
                             notifyComplete(onComplete);
                         });
                     }
@@ -215,18 +253,22 @@ public class ExpenseRepository {
     // ── Private helpers ────────────────────────────────────────────────────
 
     private void pushExpenseToSheets(Expense expense) {
+        if (!isSyncEnabled()) return;
         Map<String, Object> body = new HashMap<>();
-        body.put("action",   "add");
-        body.put("id",       expense.getId());
-        body.put("userId",   expense.getUserId());
-        body.put("title",    expense.getTitle());
-        body.put("amount",   expense.getAmount());
-        body.put("date",     expense.getDate());
-        body.put("category", expense.getCategory());
-        body.put("notes",    expense.getNotes());
+        body.put("action",           "add");
+        body.put("id",               expense.getId());
+        body.put("userId",           expense.getUserId());
+        body.put("title",            expense.getTitle());
+        body.put("amount",           expense.getAmount());
+        body.put("date",             expense.getDate());
+        body.put("category",         expense.getCategory());
+        body.put("notes",            expense.getNotes());
+        body.put("baseCurrencyCode", expense.getBaseCurrencyCode());
+        body.put("entryRate",        expense.getEntryRate());
+        body.put("originalAmount",   expense.getOriginalAmount());
 
         SheetsApiClient.getService()
-                .mutateExpense(appsScriptUrl, body)
+                .mutateExpense(getAppsScriptUrl(), body)
                 .enqueue(new Callback<MutationResponse>() {
                     @Override
                     public void onResponse(Call<MutationResponse> call,
@@ -247,12 +289,13 @@ public class ExpenseRepository {
     }
 
     private void deleteExpenseFromSheets(String id) {
+        if (!isSyncEnabled()) return;
         Map<String, Object> body = new HashMap<>();
         body.put("action", "delete");
         body.put("id",     id);
 
         SheetsApiClient.getService()
-                .mutateExpense(appsScriptUrl, body)
+                .mutateExpense(getAppsScriptUrl(), body)
                 .enqueue(new Callback<MutationResponse>() {
                     @Override
                     public void onResponse(Call<MutationResponse> call,
