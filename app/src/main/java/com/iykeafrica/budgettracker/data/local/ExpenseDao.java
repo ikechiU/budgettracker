@@ -17,7 +17,7 @@ public interface ExpenseDao {
     void upsert(Expense expense);
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    void insertMissing(List<Expense> expenses);
+    List<Long> insertMissing(List<Expense> expenses);
 
     @Query("DELETE FROM expenses WHERE id = :id")
     void deleteById(String id);
@@ -44,7 +44,7 @@ public interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE id = :id")
     Expense getById(String id);
 
-    @Query("SELECT * FROM expenses")
+    @Query("SELECT * FROM expenses ORDER BY date DESC")
     List<Expense> getAllNow();
 
     @Query("SELECT COUNT(*) FROM expenses")

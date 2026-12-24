@@ -14,13 +14,16 @@ import com.iykeafrica.budgettracker.data.local.Expense;
 import com.iykeafrica.budgettracker.data.local.ExpenseDao;
 import com.iykeafrica.budgettracker.data.local.MonthlyBudget;
 import com.iykeafrica.budgettracker.data.remote.SheetsRemote;
+import com.iykeafrica.budgettracker.util.Backup;
 import com.iykeafrica.budgettracker.util.CurrencyConfig;
 import com.iykeafrica.budgettracker.util.Money;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -171,6 +174,80 @@ public class ExpenseRepository {
             });
             requestSync();
             main.post(done);
+        });
+    }
+
+    // ── Backup ─────────────────────────────────────────────────────────────
+
+    public interface TextWriter { void write(String text) throws IOException; }
+
+    /** Writes a backup (or, for {@code spreadsheet}, a CSV); reports how many expenses, or -1. */
+    public void writeFile(boolean spreadsheet, TextWriter to, Callback<Integer> cb) {
+        disk.execute(() -> {
+            int n;
+            try {
+                String[] text = new String[1];
+                int[] count = new int[1];
+                db.runInTransaction(() -> {
+                    List<Expense> all = expenseDao.getAllNow();
+                    count[0] = all.size();
+                    text[0] = spreadsheet ? Backup.csv(all, prefs.getCurrencyCode())
+                            : Backup.of(prefs.getCurrencyCode(), all, budgetDao.getAllMonthlyNow(),
+                                    budgetDao.getAllCategoryNow()).toJson();
+                });
+                to.write(text[0]);
+                n = count[0];
+            } catch (IOException | RuntimeException e) { n = -1; }
+            int result = n;
+            main.post(() -> cb.onResult(result));
+        });
+    }
+
+    /**
+     * Adds what's missing on this phone; existing expenses and budgets are left alone.
+     * Reports how many expenses were added, or -1 when exchange rates are needed first.
+     */
+    public void restore(Backup b, Map<String, Double> rates, Callback<Integer> cb) {
+        disk.execute(() -> {
+            int[] added = {0};
+            List<String> restored = new ArrayList<>();
+            db.runInTransaction(() -> {
+                String now = prefs.getCurrencyCode();
+                boolean different = !now.equals(b.mainCurrency);
+                // A new phone takes on the backup's currency; otherwise amounts are converted.
+                boolean adopt = different && expenseDao.count() == 0 && budgetDao.getAllMonthlyNow().isEmpty();
+                if (different && !adopt && (!Money.hasRate(rates, now) || !Money.hasRate(rates, b.mainCurrency))) {
+                    added[0] = -1;
+                    return;
+                }
+                String target = adopt ? b.mainCurrency : now;
+                double factor = different && !adopt ? rates.get(now) / rates.get(b.mainCurrency) : 1;
+
+                List<Expense> rows = b.toExpenses(userId, target, rates);
+                List<Long> ids = expenseDao.insertMissing(rows);
+                for (int i = 0; i < rows.size(); i++)
+                    if (ids.get(i) != -1) { added[0]++; restored.add(rows.get(i).getId()); }
+
+                Set<String> kept = new HashSet<>();
+                for (MonthlyBudget m : budgetDao.getAllMonthlyNow()) kept.add(m.getMonthYear());
+                for (Backup.Budget x : b.budgets) {
+                    if (kept.contains(x.month)) continue;
+                    String id = userId + "_" + x.month;
+                    if (x.category == null)
+                        budgetDao.upsertMonthlyBudget(new MonthlyBudget(id, userId, x.month, x.amount * factor));
+                    else budgetDao.upsertCategoryBudgets(Collections.singletonList(new CategoryBudget(
+                            id + "_" + x.category, userId, x.month, x.category, x.amount * factor)));
+                }
+                if (adopt) {
+                    CurrencyConfig.Currency c = CurrencyConfig.findByCode(b.mainCurrency);
+                    prefs.saveWatchCurrencies(Collections.singletonList(c.currencyCode));
+                    if (!prefs.saveCurrency(c.currencyCode, c.symbol, c.countryName))
+                        throw new IllegalStateException("Couldn't save the main currency");
+                }
+            });
+            for (String id : restored) prefs.removeDeleted(id);
+            requestSync();
+            main.post(() -> cb.onResult(added[0]));
         });
     }
 

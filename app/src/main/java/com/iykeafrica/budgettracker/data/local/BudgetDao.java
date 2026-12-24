@@ -36,6 +36,12 @@ public interface BudgetDao {
     @Query("DELETE FROM category_budgets WHERE userId = :userId AND monthYear = :monthYear")
     void deleteCategoryBudgetsForMonth(String userId, String monthYear);
 
+    @Query("SELECT * FROM monthly_budgets ORDER BY monthYear")
+    List<MonthlyBudget> getAllMonthlyNow();
+
+    @Query("SELECT * FROM category_budgets ORDER BY monthYear")
+    List<CategoryBudget> getAllCategoryNow();
+
     @Query("UPDATE monthly_budgets SET totalBudget = totalBudget * :factor")
     void scaleMonthlyBudgets(double factor);
 

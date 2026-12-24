@@ -1,11 +1,14 @@
 package com.iykeafrica.budgettracker.ui;
 
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -16,6 +19,8 @@ import android.widget.RadioButton;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.appcompat.widget.Toolbar;
@@ -23,18 +28,24 @@ import androidx.appcompat.widget.Toolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
 import com.iykeafrica.budgettracker.R;
 import com.iykeafrica.budgettracker.data.remote.SheetsRemote;
 import com.iykeafrica.budgettracker.data.repository.ExpenseRepository;
+import com.iykeafrica.budgettracker.util.Backup;
 import com.iykeafrica.budgettracker.util.CurrencyConfig;
+import com.iykeafrica.budgettracker.util.Dates;
 import com.iykeafrica.budgettracker.util.ExchangeRateCache;
 import com.iykeafrica.budgettracker.util.Money;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -137,6 +148,9 @@ public class SettingsActivity extends AppCompatActivity {
 
         layoutWatchedCurrencies = findViewById(R.id.layoutWatchedCurrencies);
         findViewById(R.id.btnAddCurrency).setOnClickListener(v -> addWatchCurrency());
+        findViewById(R.id.btnBackup).setOnClickListener(v -> pick(saveBackup, "budget-backup-" + Dates.today() + ".json"));
+        findViewById(R.id.btnExport).setOnClickListener(v -> pick(saveSheet, "expenses-" + Dates.today() + ".csv"));
+        findViewById(R.id.btnRestore).setOnClickListener(v -> pick(openBackup, new String[]{"*/*"}));
         findViewById(R.id.btnChangeMain).setOnClickListener(v -> changeMainCurrency());
         ExchangeRateCache.fetchIfStale(this, r -> rates = r);
     }
@@ -222,6 +236,89 @@ public class SettingsActivity extends AppCompatActivity {
         // Show/hide "Add" button based on count
         View btnAdd = findViewById(R.id.btnAddCurrency);
         btnAdd.setVisibility(watches.size() >= 3 ? View.GONE : View.VISIBLE);
+    }
+
+    // ── Backup ─────────────────────────────────────────────────────────────
+
+    private static final int MAX_BACKUP_BYTES = 20_000_000;
+
+    private final ActivityResultLauncher<String> saveBackup = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument("application/json"), uri -> writeTo(uri, false));
+    private final ActivityResultLauncher<String> saveSheet = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument("text/csv"), uri -> writeTo(uri, true));
+    private final ActivityResultLauncher<String[]> openBackup = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), this::readBackup);
+
+    private <T> void pick(ActivityResultLauncher<T> launcher, T input) {
+        try { launcher.launch(input); }
+        catch (ActivityNotFoundException e) { say("This phone has no app for choosing files"); }
+    }
+
+    private void writeTo(Uri uri, boolean spreadsheet) {
+        if (uri == null) return;
+        ContentResolver files = getApplicationContext().getContentResolver();
+        ExpenseRepository.get(this).writeFile(spreadsheet, text -> {
+            // "wt" clears an existing file first, so no old text is left at the end.
+            try (OutputStream out = files.openOutputStream(uri, "wt")) {
+                if (out == null) throw new IOException("No stream");
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+            }
+        }, n -> say(n < 0 ? "The file couldn't be saved. Try another folder."
+                : (spreadsheet ? "Exported " : "Backed up ") + count(n)));
+    }
+
+    private void readBackup(Uri uri) {
+        if (uri == null) return;
+        ContentResolver files = getApplicationContext().getContentResolver();
+        new Thread(() -> {
+            Backup b = null;
+            String error = null;
+            try (InputStream in = files.openInputStream(uri)) {
+                if (in == null) throw new IOException("No stream");
+                ByteArrayOutputStream all = new ByteArrayOutputStream();
+                byte[] part = new byte[16384];
+                for (int n; (n = in.read(part)) != -1; ) {
+                    all.write(part, 0, n);
+                    if (all.size() > MAX_BACKUP_BYTES) throw new IOException("Too large");
+                }
+                b = Backup.parse(all.toString("UTF-8"));
+            } catch (Backup.BadFileException e) {
+                error = e.getMessage();
+            } catch (IOException | RuntimeException e) {
+                error = "That file couldn't be opened.";
+            }
+            Backup backup = b;
+            String problem = error;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (problem != null) say(problem); else confirmRestore(backup);
+            });
+        }).start();
+    }
+
+    private void confirmRestore(Backup b) {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("Restore this backup?")
+                .setMessage("It has " + count(b.expenses.size()) + " in " + b.mainCurrency
+                        + ". Anything missing will be added, including expenses you've deleted since. "
+                        + "What's already on this phone won't change.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Restore", (d, w) -> ExpenseRepository.get(this).restore(b, rates, n -> {
+                    say(n < 0 ? "This backup uses " + b.mainCurrency
+                            + ". Connect to the internet to get exchange rates, then try again."
+                            : n == 0 ? "No expenses were missing" : "Restored " + count(n));
+                    if (!isDestroyed()) refreshWatchedCurrencies();
+                }))
+                .show();
+    }
+
+    private static String count(int n) { return n + (n == 1 ? " expense" : " expenses"); }
+
+    private void say(String text) {
+        if (isDestroyed()) return;
+        Snackbar s = Screens.style(Snackbar.make(findViewById(R.id.scroll), text, Snackbar.LENGTH_LONG));
+        ((TextView) s.getView().findViewById(com.google.android.material.R.id.snackbar_text)).setMaxLines(4);
+        s.show();
     }
 
     private void changeMainCurrency() {
