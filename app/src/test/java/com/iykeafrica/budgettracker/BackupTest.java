@@ -5,6 +5,7 @@ import static org.junit.Assert.*;
 import com.iykeafrica.budgettracker.data.local.CategoryBudget;
 import com.iykeafrica.budgettracker.data.local.Expense;
 import com.iykeafrica.budgettracker.data.local.MonthlyBudget;
+import com.iykeafrica.budgettracker.data.local.RepeatingExpense;
 import com.iykeafrica.budgettracker.util.Backup;
 
 import org.junit.Test;
@@ -25,7 +26,8 @@ public class BackupTest {
     private static String json() {
         return Backup.of("CAD", Collections.singletonList(expense("Crêpes \"<3\"", "a\nb")),
                 Collections.singletonList(new MonthlyBudget("x", "private-device-id", "2026-12", 200)),
-                Collections.singletonList(new CategoryBudget("y", "private-device-id", "2026-12", "🍔 Food", 50))).toJson();
+                Collections.singletonList(new CategoryBudget("y", "private-device-id", "2026-12", "🍔 Food", 50)),
+                Collections.singletonList(new RepeatingExpense("r", "Rent", 1200, "CAD", "c", "", 31, "2027-01-31"))).toJson();
     }
 
     @Test public void roundTripKeepsEverything() throws Exception {
@@ -38,6 +40,21 @@ public class BackupTest {
         assertEquals(2, b.budgets.size());
         assertNull(b.budgets.get(0).category);
         assertEquals(50, b.budgets.get(1).amount, 0);
+    }
+
+    @Test public void repeatingExpensesAreIncluded() throws Exception {
+        RepeatingExpense r = Backup.parse(json()).toRepeating("new-phone").get(0);
+        assertEquals("Rent", r.title);
+        assertEquals(1200, r.amount, 0);
+        assertEquals(31, r.dayOfMonth);
+        assertEquals("2027-01-31", r.nextDate);
+        assertEquals("new-phone", r.userId);
+    }
+
+    @Test public void filesFromBeforeRepeatingExpensesStillOpen() throws Exception {
+        Backup b = Backup.parse("{\"app\":\"budget-tracker\",\"version\":1,\"mainCurrency\":\"CAD\",\"expenses\":[],\"budgets\":[]}");
+        assertTrue(b.toRepeating("u").isEmpty());
+        assertTrue(Backup.parse(json().replaceAll("(?s)\"repeating\": \\[.*?\\]", "\"repeating\": null")).toRepeating("u").isEmpty());
     }
 
     @Test public void deviceIdIsNotInTheFile() { assertFalse(json().contains("private-device-id")); }
@@ -54,6 +71,7 @@ public class BackupTest {
                 json().substring(0, 200), json().replace("2026-12-01", "yesterday"),
                 json().replace("\"CAD\"", "null"), json().replace("\"id\": \"1\"", "\"id\": \"\""),
                 json().replace("\"amount\": 14.0", "\"amount\": -14.0"),
+                json().replace("\"day\": 31", "\"day\": 0"), json().replace("2027-01-31", "2027-13-31"),
                 json().replace("\"version\": 1", "\"version\": 2"));
         for (String s : bad) assertThrows(s, Backup.BadFileException.class, () -> Backup.parse(s));
     }

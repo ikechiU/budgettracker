@@ -6,6 +6,7 @@ import com.google.gson.JsonParseException;
 import com.iykeafrica.budgettracker.data.local.CategoryBudget;
 import com.iykeafrica.budgettracker.data.local.Expense;
 import com.iykeafrica.budgettracker.data.local.MonthlyBudget;
+import com.iykeafrica.budgettracker.data.local.RepeatingExpense;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -34,6 +35,12 @@ public final class Backup {
         public double amount;
     }
 
+    public static final class Repeat {
+        public String id, title, currency, category, notes, nextDate;
+        public double amount;
+        public int day;
+    }
+
     private static final String APP = "budget-tracker";
     private static final int VERSION = 1;
 
@@ -42,9 +49,11 @@ public final class Backup {
     public String mainCurrency;
     public List<Item> expenses = new ArrayList<>();
     public List<Budget> budgets = new ArrayList<>();
+    public List<Repeat> repeating = new ArrayList<>();   // absent in files from 1.3
 
     public static Backup of(String mainCurrency, List<Expense> expenses,
-                            List<MonthlyBudget> totals, List<CategoryBudget> limits) {
+                            List<MonthlyBudget> totals, List<CategoryBudget> limits,
+                            List<RepeatingExpense> repeating) {
         Backup b = new Backup();
         b.mainCurrency = mainCurrency;
         for (Expense e : expenses) {
@@ -54,6 +63,12 @@ public final class Backup {
             i.currency = e.getBaseCurrencyCode();
             i.amount = e.getAmount(); i.original = e.getOriginalAmount(); i.rate = e.getEntryRate();
             b.expenses.add(i);
+        }
+        for (RepeatingExpense r : repeating) {
+            Repeat x = new Repeat();
+            x.id = r.id; x.title = r.title; x.amount = r.amount; x.currency = r.currency;
+            x.category = r.category; x.notes = r.notes; x.day = r.dayOfMonth; x.nextDate = r.nextDate;
+            b.repeating.add(x);
         }
         for (MonthlyBudget m : totals) b.budgets.add(budget(m.getMonthYear(), null, m.getTotalBudget()));
         for (CategoryBudget c : limits) b.budgets.add(budget(c.getMonthYear(), c.getCategory(), c.getBudgetAmount()));
@@ -87,6 +102,11 @@ public final class Backup {
                     && i.date != null && i.date.matches("\\d{4}-\\d{2}-\\d{2}.*") && good(i.amount) && good(i.original);
         if (ok) for (Budget x : b.budgets)
             ok &= x != null && x.month != null && x.month.matches("\\d{4}-\\d{2}") && good(x.amount);
+        if (b.repeating == null) b.repeating = new ArrayList<>();
+        if (ok) for (Repeat r : b.repeating)
+            ok &= r != null && r.id != null && !r.id.isEmpty() && good(r.amount)
+                    && r.currency != null && r.currency.matches("[A-Z]{3}") && r.day >= 1 && r.day <= 31
+                    && r.nextDate != null && r.nextDate.matches("\\d{4}-(0[1-9]|1[0-2])-\\d{2}");
         if (!ok) throw new BadFileException("This backup file is damaged, so nothing was restored.");
         return b;
     }
@@ -107,6 +127,17 @@ public final class Backup {
             e.setEntryRate(i.rate);
             if (!main.equals(mainCurrency)) Money.changeMain(e, mainCurrency, main, rates);
             out.add(e);
+        }
+        return out;
+    }
+
+    public List<RepeatingExpense> toRepeating(String userId) {
+        List<RepeatingExpense> out = new ArrayList<>();
+        for (Repeat r : repeating) {
+            RepeatingExpense x = new RepeatingExpense(r.id, r.title == null ? "" : r.title, r.amount, r.currency,
+                    r.category == null ? "" : r.category, r.notes == null ? "" : r.notes, r.day, r.nextDate);
+            x.userId = userId;
+            out.add(x);
         }
         return out;
     }

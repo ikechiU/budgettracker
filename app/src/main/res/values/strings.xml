@@ -27,4 +27,9 @@
     <string name="pick_date">Pick a date</string>
     <string name="note_hint">Add a note (optional)</string>
     <string name="rates_credit"><u>Rates By Exchange Rate API</u></string>
+    <string name="repeat_monthly">Repeat every month</string>
+    <string name="stop">Stop</string>
+    <string name="backup_due">Time to back up your expenses</string>
+    <string name="later">Later</string>
+    <string name="save_backup">Save backup</string>
 </resources>

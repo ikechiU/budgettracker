@@ -13,10 +13,14 @@ import com.iykeafrica.budgettracker.data.local.CategoryBudget;
 import com.iykeafrica.budgettracker.data.local.Expense;
 import com.iykeafrica.budgettracker.data.local.ExpenseDao;
 import com.iykeafrica.budgettracker.data.local.MonthlyBudget;
+import com.iykeafrica.budgettracker.data.local.RepeatingDao;
+import com.iykeafrica.budgettracker.data.local.RepeatingExpense;
 import com.iykeafrica.budgettracker.data.remote.SheetsRemote;
 import com.iykeafrica.budgettracker.util.Backup;
+import com.iykeafrica.budgettracker.util.Dates;
 import com.iykeafrica.budgettracker.util.CurrencyConfig;
 import com.iykeafrica.budgettracker.util.Money;
+import com.iykeafrica.budgettracker.util.Schedule;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 
 import java.io.IOException;
@@ -47,6 +51,7 @@ public class ExpenseRepository {
     private final BudgetDatabase  db;
     private final ExpenseDao      expenseDao;
     private final BudgetDao       budgetDao;
+    private final RepeatingDao    repeatingDao;
     private final UserPreferences prefs;
     private final String          userId;
     private final ExecutorService disk    = Executors.newSingleThreadExecutor();
@@ -68,6 +73,7 @@ public class ExpenseRepository {
         db         = BudgetDatabase.getInstance(app);
         expenseDao = db.expenseDao();
         budgetDao  = db.budgetDao();
+        repeatingDao = db.repeatingDao();
         prefs      = new UserPreferences(app);
         prefs.leaveSharedSheet();
         userId     = prefs.getDeviceId();
@@ -109,6 +115,64 @@ public class ExpenseRepository {
         save(e);
     }
 
+    // ── Repeating expenses ─────────────────────────────────────────────────
+
+    public LiveData<List<RepeatingExpense>> getRepeating() { return repeatingDao.getAll(); }
+
+    public void loadRepeat(String expenseId, Callback<RepeatingExpense> cb) {
+        disk.execute(() -> {
+            RepeatingExpense r = repeatingDao.getById(RepeatingExpense.idFor(expenseId));
+            main.post(() -> cb.onResult(r));
+        });
+    }
+
+    public void saveRepeat(RepeatingExpense r) {
+        r.userId = userId;
+        prefs.removeDeleted(stopped(r.id));
+        disk.execute(() -> repeatingDao.upsert(r));
+    }
+
+    /** Stops future ones; expenses already added stay. */
+    public void stopRepeat(String id) {
+        prefs.addDeleted(stopped(id), false);
+        disk.execute(() -> repeatingDao.delete(id));
+    }
+
+    /** Remembers stopped repeats, so restoring an old backup doesn't start them again. */
+    private static String stopped(String id) { return "repeat:" + id; }
+
+    /**
+     * Adds every repeating expense that has come due, including any missed while the app was
+     * closed. Ones in another currency wait until there's an exchange rate. Reports how many.
+     */
+    public void addDueRepeats(Map<String, Double> rates, Callback<Integer> cb) {
+        disk.execute(() -> {
+            int[] added = {0};
+            String today = Dates.today();
+            db.runInTransaction(() -> {
+                Set<String> deleted = prefs.getDeletedExpenseIds();
+                for (RepeatingExpense r : repeatingDao.getDue(today)) {
+                    Money.Stored money = Money.resolve(r.amount, r.currency, prefs.getCurrencyCode(), rates, null);
+                    if (money == null) continue;
+                    String next = r.nextDate;
+                    for (String date : Schedule.due(r.nextDate, r.dayOfMonth, today)) {
+                        next = Schedule.nextMonthly(date, r.dayOfMonth);
+                        // The id is built from the date, so the same one can never be added twice.
+                        String id = r.id + "_" + date;
+                        if (deleted.contains(id)) continue;
+                        Expense e = new Expense(id, userId, r.title, 0, date, r.category, r.notes, false);
+                        money.applyTo(e);
+                        if (expenseDao.insertMissing(Collections.singletonList(e)).get(0) != -1) added[0]++;
+                    }
+                    repeatingDao.setNextDate(r.id, next);
+                }
+            });
+            if (added[0] == 0) return;
+            requestSync();
+            main.post(() -> cb.onResult(added[0]));
+        });
+    }
+
     // ── Budget ─────────────────────────────────────────────────────────────
 
     public LiveData<MonthlyBudget> getMonthlyBudget(String month) {
@@ -117,6 +181,27 @@ public class ExpenseRepository {
 
     public LiveData<List<CategoryBudget>> getCategoryBudgets(String month) {
         return month == null ? new MutableLiveData<>(null) : budgetDao.getCategoryBudgets(userId, month);
+    }
+
+    /** The budget a month without one could reuse. Past months aren't offered it. */
+    public LiveData<MonthlyBudget> getPreviousBudget(String month) {
+        return month == null || month.compareTo(Dates.currentMonth()) < 0
+                ? new MutableLiveData<>(null) : budgetDao.getPreviousBudget(userId, month);
+    }
+
+    /** Copies the total and category limits, unless the month has a budget by now. */
+    public void copyBudget(String from, String to) {
+        disk.execute(() -> db.runInTransaction(() -> {
+            MonthlyBudget b = budgetDao.getMonthlyBudgetSync(userId, from);
+            if (b == null || budgetDao.getMonthlyBudgetSync(userId, to) != null) return;
+            budgetDao.upsertMonthlyBudget(new MonthlyBudget(userId + "_" + to, userId, to, b.getTotalBudget()));
+            List<CategoryBudget> rows = new ArrayList<>();
+            for (CategoryBudget c : budgetDao.getCategoryBudgetsSync(userId, from))
+                rows.add(new CategoryBudget(userId + "_" + to + "_" + c.getCategory(),
+                        userId, to, c.getCategory(), c.getBudgetAmount()));
+            budgetDao.deleteCategoryBudgetsForMonth(userId, to);
+            if (!rows.isEmpty()) budgetDao.upsertCategoryBudgets(rows);
+        }));
     }
 
     /** Loads a month's budget; the total is under the "" key. */
@@ -193,10 +278,11 @@ public class ExpenseRepository {
                     count[0] = all.size();
                     text[0] = spreadsheet ? Backup.csv(all, prefs.getCurrencyCode())
                             : Backup.of(prefs.getCurrencyCode(), all, budgetDao.getAllMonthlyNow(),
-                                    budgetDao.getAllCategoryNow()).toJson();
+                                    budgetDao.getAllCategoryNow(), repeatingDao.getAllNow()).toJson();
                 });
                 to.write(text[0]);
                 n = count[0];
+                if (!spreadsheet) prefs.setLastBackup(System.currentTimeMillis());
             } catch (IOException | RuntimeException e) { n = -1; }
             int result = n;
             main.post(() -> cb.onResult(result));
@@ -227,6 +313,10 @@ public class ExpenseRepository {
                 List<Long> ids = expenseDao.insertMissing(rows);
                 for (int i = 0; i < rows.size(); i++)
                     if (ids.get(i) != -1) { added[0]++; restored.add(rows.get(i).getId()); }
+
+                Set<String> gone = prefs.getDeletedExpenseIds();
+                for (RepeatingExpense r : b.toRepeating(userId))
+                    if (!gone.contains(stopped(r.id))) repeatingDao.insertIfMissing(r);
 
                 Set<String> kept = new HashSet<>();
                 for (MonthlyBudget m : budgetDao.getAllMonthlyNow()) kept.add(m.getMonthYear());

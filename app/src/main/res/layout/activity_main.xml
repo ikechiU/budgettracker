@@ -111,6 +111,17 @@
                     android:textSize="14sp"
                     tools:text="$2,000 budget" />
             </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnReuseBudget"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="48dp"
+                android:textColor="@color/on_accent"
+                android:visibility="gone"
+                app:backgroundTint="@color/accent"
+                tools:text="Use November's $1,500 budget" />
         </LinearLayout>
     </LinearLayout>
 

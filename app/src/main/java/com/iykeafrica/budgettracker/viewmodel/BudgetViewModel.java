@@ -34,6 +34,7 @@ public class BudgetViewModel extends AndroidViewModel {
     private final LiveData<List<Expense>> expenses;
     private final LiveData<MonthlyBudget> budget;
     private final LiveData<List<CategoryBudget>> categoryBudgets;
+    private final LiveData<MonthlyBudget> previousBudget;
     private final MediatorLiveData<BudgetSummary> summary = new MediatorLiveData<>();
 
     public BudgetViewModel(@NonNull Application app) {
@@ -44,6 +45,8 @@ public class BudgetViewModel extends AndroidViewModel {
         expenses        = Transformations.switchMap(month, repository::getExpenses);
         budget          = Transformations.switchMap(month, repository::getMonthlyBudget);
         categoryBudgets = Transformations.switchMap(month, repository::getCategoryBudgets);
+
+        previousBudget  = Transformations.switchMap(month, repository::getPreviousBudget);
 
         summary.addSource(expenses,        x -> recompute());
         summary.addSource(budget,          x -> recompute());
@@ -57,6 +60,9 @@ public class BudgetViewModel extends AndroidViewModel {
     public LiveData<String> getMonth()              { return month; }
     public LiveData<Boolean> getInsights()          { return insights; }
     public LiveData<List<Expense>> getExpenses()    { return expenses; }
+    /** An earlier budget to reuse, or null. */
+    public LiveData<MonthlyBudget> getPreviousBudget() { return previousBudget; }
+    public LiveData<Map<String, Double>> getLiveRates() { return rates; }
     public LiveData<BudgetSummary> getSummary()     { return summary; }
 
     public Map<String, Double> getRates()           { return rates.getValue(); }
