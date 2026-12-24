@@ -15,7 +15,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="1. Create a new Google Sheet at sheets.google.com\n\n2. Click Extensions → Apps Script\n\n3. Delete any existing code and paste the script below\n\n4. Click Save, then:\n   Deploy → New deployment → Web app\n   Execute as: Me\n   Who has access: Anyone\n   Click Deploy → Authorise access\n\n5. Copy the web-app URL, paste it in the URL field above, and tap Verify &amp; Save"
+            android:text="1. Create a new Google Sheet at sheets.google.com\n\n2. Click Extensions → Apps Script\n\n3. Delete any existing code and paste the script below\n\n4. Click Save, then:\n   Deploy → New deployment → Web app\n   Execute as: Me\n   Who has access: Anyone\n   Click Deploy → Authorise access\n\nReplacing an older script? Use Deploy → Manage deployments → Edit → New version\n\n5. Copy the web-app URL, paste it in Settings, and tap Connect\n\nThe script contains a private access key for this phone. Don\'t share it."
             android:textColor="@color/text_primary"
             android:textSize="13sp"
             android:lineSpacingMultiplier="1.3"

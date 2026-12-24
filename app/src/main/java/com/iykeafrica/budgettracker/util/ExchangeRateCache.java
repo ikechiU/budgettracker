@@ -34,19 +34,16 @@ public class ExchangeRateCache {
     }
 
     /**
-     * Loads cached rates if still fresh, otherwise fetches from network.
+     * Delivers saved rates at once, then fresh ones if the saved copy is over an hour old.
      * Calls {@code callback} on the main thread when rates are available.
      */
     public static void fetchIfStale(Context ctx, Callback callback) {
         UserPreferences prefs = new UserPreferences(ctx);
-        long ts = prefs.getRatesTimestamp();
-        if (System.currentTimeMillis() - ts < TTL) {
-            Map<String, Double> cached = parse(prefs.getRatesJson());
-            if (cached != null && !cached.isEmpty()) {
-                MAIN.post(() -> callback.onRatesReady(cached));
-                return;
-            }
-        }
+        Map<String, Double> cached = parse(prefs.getRatesJson());
+        boolean usable = cached != null && !cached.isEmpty();
+        // Saved rates are used straight away, so foreign expenses can be added offline.
+        if (usable) MAIN.post(() -> callback.onRatesReady(cached));
+        if (usable && System.currentTimeMillis() - prefs.getRatesTimestamp() < TTL) return;
         new Thread(() -> {
             Request req = new Request.Builder().url(URL).get().build();
             try (Response resp = CLIENT.newCall(req).execute()) {
@@ -59,30 +56,10 @@ public class ExchangeRateCache {
                 prefs.saveRatesJson(ratesJson, System.currentTimeMillis());
                 Map<String, Double> rates = parse(ratesJson);
                 if (rates != null) MAIN.post(() -> callback.onRatesReady(rates));
-            } catch (IOException e) {
-                Log.e(TAG, "fetch failed: " + e.getMessage());
+            } catch (IOException | RuntimeException e) {
+                Log.w(TAG, "Exchange rates not refreshed");
             }
         }).start();
-    }
-
-    /** Returns 1 USD = X units of {@code code}, or 1.0 if unknown. */
-    public static double getRate(Map<String, Double> rates, String code) {
-        if (rates == null || code == null || code.isEmpty()) return 1.0;
-        Double r = rates.get(code);
-        return (r != null && r > 0) ? r : 1.0;
-    }
-
-    /**
-     * Converts {@code amount} (expressed in {@code baseCode}) to {@code displayCode}.
-     * Returns the original amount unchanged if rates are unavailable or codes match.
-     */
-    public static double convert(double amount, String baseCode,
-                                  String displayCode, Map<String, Double> rates) {
-        if (baseCode == null || baseCode.isEmpty() || baseCode.equals(displayCode)) return amount;
-        if (rates == null || rates.isEmpty()) return amount;
-        double baseRate    = getRate(rates, baseCode);
-        double displayRate = getRate(rates, displayCode);
-        return amount / baseRate * displayRate;
     }
 
     private static Map<String, Double> parse(String json) {

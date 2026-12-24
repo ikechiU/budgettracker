@@ -53,7 +53,7 @@
                     android:layout_height="wrap_content"
                     android:text="May 2026"
                     android:textSize="13sp"
-                    android:textColor="#B8D4F5"
+                    android:textColor="@color/hero_text"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -62,7 +62,7 @@
                 android:layout_height="wrap_content"
                 android:text="Monthly total and per-category limits"
                 android:textSize="13sp"
-                android:textColor="#B8D4F5"
+                android:textColor="@color/hero_text"
                 android:layout_marginTop="4dp" />
         </LinearLayout>
 
@@ -71,7 +71,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Monthly total budget"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_marginBottom="24dp">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -99,11 +99,11 @@
             android:orientation="horizontal" android:gravity="center_vertical"
             android:layout_marginBottom="10dp">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:text="🍔 Food" android:textSize="14sp"
+                android:layout_weight="1" android:text="Food" android:textSize="14sp"
                 android:textColor="@color/text_primary"/>
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="140dp" android:layout_height="wrap_content"
-                android:hint="Amount" style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                android:hint="Amount" style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etBudgetFood"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -116,11 +116,11 @@
             android:orientation="horizontal" android:gravity="center_vertical"
             android:layout_marginBottom="10dp">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:text="🚗 Transport" android:textSize="14sp"
+                android:layout_weight="1" android:text="Transport" android:textSize="14sp"
                 android:textColor="@color/text_primary"/>
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="140dp" android:layout_height="wrap_content"
-                android:hint="Amount" style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                android:hint="Amount" style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etBudgetTransport"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -133,11 +133,11 @@
             android:orientation="horizontal" android:gravity="center_vertical"
             android:layout_marginBottom="10dp">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:text="🏠 Housing" android:textSize="14sp"
+                android:layout_weight="1" android:text="Housing" android:textSize="14sp"
                 android:textColor="@color/text_primary"/>
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="140dp" android:layout_height="wrap_content"
-                android:hint="Amount" style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                android:hint="Amount" style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etBudgetHousing"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -150,11 +150,11 @@
             android:orientation="horizontal" android:gravity="center_vertical"
             android:layout_marginBottom="10dp">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:text="💊 Health" android:textSize="14sp"
+                android:layout_weight="1" android:text="Health" android:textSize="14sp"
                 android:textColor="@color/text_primary"/>
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="140dp" android:layout_height="wrap_content"
-                android:hint="Amount" style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                android:hint="Amount" style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etBudgetHealth"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -167,11 +167,11 @@
             android:orientation="horizontal" android:gravity="center_vertical"
             android:layout_marginBottom="10dp">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:text="🎮 Entertainment" android:textSize="14sp"
+                android:layout_weight="1" android:text="Fun" android:textSize="14sp"
                 android:textColor="@color/text_primary"/>
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="140dp" android:layout_height="wrap_content"
-                android:hint="Amount" style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                android:hint="Amount" style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etBudgetEntertainment"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -184,11 +184,11 @@
             android:orientation="horizontal" android:gravity="center_vertical"
             android:layout_marginBottom="10dp">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:text="📦 Shopping" android:textSize="14sp"
+                android:layout_weight="1" android:text="Shopping" android:textSize="14sp"
                 android:textColor="@color/text_primary"/>
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="140dp" android:layout_height="wrap_content"
-                android:hint="Amount" style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                android:hint="Amount" style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etBudgetShopping"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -201,11 +201,11 @@
             android:orientation="horizontal" android:gravity="center_vertical"
             android:layout_marginBottom="10dp">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:text="💡 Utilities" android:textSize="14sp"
+                android:layout_weight="1" android:text="Utilities" android:textSize="14sp"
                 android:textColor="@color/text_primary"/>
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="140dp" android:layout_height="wrap_content"
-                android:hint="Amount" style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                android:hint="Amount" style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etBudgetUtilities"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -218,11 +218,11 @@
             android:orientation="horizontal" android:gravity="center_vertical"
             android:layout_marginBottom="24dp">
             <TextView android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:text="📝 Other" android:textSize="14sp"
+                android:layout_weight="1" android:text="Other" android:textSize="14sp"
                 android:textColor="@color/text_primary"/>
             <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="140dp" android:layout_height="wrap_content"
-                android:hint="Amount" style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                android:hint="Amount" style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etBudgetOther"
                     android:layout_width="match_parent" android:layout_height="wrap_content"

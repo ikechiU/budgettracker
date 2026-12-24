@@ -1,315 +1,223 @@
 package com.iykeafrica.budgettracker.data.repository;
 
-import android.app.Application;
-import android.util.Log;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
 
-import com.iykeafrica.budgettracker.BuildConfig;
 import com.iykeafrica.budgettracker.data.local.BudgetDao;
 import com.iykeafrica.budgettracker.data.local.BudgetDatabase;
 import com.iykeafrica.budgettracker.data.local.CategoryBudget;
-import com.iykeafrica.budgettracker.data.local.CategorySpending;
 import com.iykeafrica.budgettracker.data.local.Expense;
 import com.iykeafrica.budgettracker.data.local.ExpenseDao;
 import com.iykeafrica.budgettracker.data.local.MonthlyBudget;
-import com.iykeafrica.budgettracker.data.remote.FetchResponse;
-import com.iykeafrica.budgettracker.data.remote.MutationResponse;
-import com.iykeafrica.budgettracker.data.remote.SheetExpense;
-import com.iykeafrica.budgettracker.data.remote.SheetsApiClient;
+import com.iykeafrica.budgettracker.data.remote.SheetsRemote;
+import com.iykeafrica.budgettracker.util.CurrencyConfig;
+import com.iykeafrica.budgettracker.util.Money;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 
-import java.text.SimpleDateFormat;
+import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-
+/** Single source of truth. The phone's database is authoritative; the Sheet is a copy. */
 public class ExpenseRepository {
 
-    private static final String TAG = "ExpenseRepository";
+    public interface Callback<T> { void onResult(T value); }
 
+    public static final class SyncStatus {
+        public final boolean running;
+        public final String  error;     // null when the last pass succeeded
+        SyncStatus(boolean running, String error) { this.running = running; this.error = error; }
+    }
+
+    private static volatile ExpenseRepository instance;
+
+    private final BudgetDatabase  db;
     private final ExpenseDao      expenseDao;
     private final BudgetDao       budgetDao;
-    private final UserPreferences userPrefs;
+    private final UserPreferences prefs;
     private final String          userId;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService disk    = Executors.newSingleThreadExecutor();
+    private final ExecutorService network = Executors.newSingleThreadExecutor();
+    private final Handler         main    = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean   queued  = new AtomicBoolean();
+    private final MutableLiveData<SyncStatus> status = new MutableLiveData<>();
 
-    public ExpenseRepository(Application application) {
-        BudgetDatabase db = BudgetDatabase.getInstance(application);
-        this.expenseDao   = db.expenseDao();
-        this.budgetDao    = db.budgetDao();
-        this.userPrefs    = new UserPreferences(application);
-        this.userId       = userPrefs.getDeviceId();
-        Log.d(TAG, "Repository initialised for userId: " + userId);
-    }
-
-    private boolean isSyncEnabled() {
-        return userPrefs.getSyncMode() != UserPreferences.SYNC_LOCAL;
-    }
-
-    /** Returns the active script URL based on sync mode. */
-    private String getAppsScriptUrl() {
-        if (userPrefs.getSyncMode() == UserPreferences.SYNC_CUSTOM) {
-            String saved = userPrefs.getAppsScriptUrl();
-            if (saved != null && !saved.isEmpty()) return saved;
+    public static ExpenseRepository get(Context context) {
+        if (instance == null) {
+            synchronized (ExpenseRepository.class) {
+                if (instance == null) instance = new ExpenseRepository(context.getApplicationContext());
+            }
         }
-        return BuildConfig.APPS_SCRIPT_URL;
+        return instance;
     }
 
-    // ── Expenses — read ────────────────────────────────────────────────────
-
-    public LiveData<List<Expense>> getAllExpenses() {
-        return expenseDao.getAllExpenses(userId);
+    private ExpenseRepository(Context app) {
+        db         = BudgetDatabase.getInstance(app);
+        expenseDao = db.expenseDao();
+        budgetDao  = db.budgetDao();
+        prefs      = new UserPreferences(app);
+        prefs.leaveSharedSheet();
+        userId     = prefs.getDeviceId();
     }
 
-    public LiveData<List<Expense>> getExpensesByMonth(String monthPrefix) {
-        return expenseDao.getExpensesByMonth(userId, monthPrefix);
+    // ── Expenses ───────────────────────────────────────────────────────────
+
+    public LiveData<List<Expense>> getExpenses(String month) {
+        return month == null ? expenseDao.getAllExpenses(userId)
+                             : expenseDao.getExpensesByMonth(userId, month);
     }
 
-    public List<String> getAvailableMonths() {
-        return expenseDao.getAvailableMonths(userId);
+    public void loadExpense(String id, Callback<Expense> cb) {
+        disk.execute(() -> { Expense e = expenseDao.getById(id); main.post(() -> cb.onResult(e)); });
     }
 
-    public List<CategorySpending> getTotalSpentByCategory(String monthYear) {
-        return expenseDao.getTotalSpentByCategory(userId, monthYear);
-    }
-
-    // ── Expenses — write ───────────────────────────────────────────────────
-
-    public void addExpense(String title, double amount, String date,
-                           String category, String notes,
-                           String baseCurrencyCode, double entryRate, double originalAmount) {
-        String id = UUID.randomUUID().toString();
-        Expense expense = new Expense(id, userId, title, amount, date, category, notes, false);
-        expense.setBaseCurrencyCode(baseCurrencyCode);
-        expense.setEntryRate(entryRate);
-        expense.setOriginalAmount(originalAmount);
-
-        executor.execute(() -> {
-            expenseDao.upsert(expense);
-            pushExpenseToSheets(expense);
+    public void loadMonths(Callback<List<String>> cb) {
+        disk.execute(() -> {
+            List<String> m = expenseDao.getAvailableMonths(userId);
+            main.post(() -> cb.onResult(m));
         });
     }
 
-    public void updateExpense(Expense expense) {
-        expense.setSynced(false);
-        executor.execute(() -> {
-            expenseDao.upsert(expense);
-            pushExpenseToSheets(expense);
-        });
+    /** Adds or updates an expense. */
+    public void save(Expense e) {
+        e.setUserId(userId);
+        e.setSynced(false);
+        disk.execute(() -> { expenseDao.upsert(e); requestSync(); });
     }
 
-    public void deleteExpense(Expense expense) {
-        // Record the ID before deleting so syncFromSheets can't resurrect it
-        userPrefs.addDeletedExpenseId(expense.getId());
-        executor.execute(() -> {
-            expenseDao.deleteById(expense.getId());
-            deleteExpenseFromSheets(expense.getId());
-        });
+    public void delete(Expense e) {
+        // Recorded first, so a sync already in progress can't bring the row back.
+        prefs.addDeleted(e.getId(), isSyncOn());
+        disk.execute(() -> { expenseDao.deleteById(e.getId()); requestSync(); });
+    }
+
+    public void undoDelete(Expense e) {
+        prefs.removeDeleted(e.getId());
+        save(e);
     }
 
     // ── Budget ─────────────────────────────────────────────────────────────
 
-    public LiveData<MonthlyBudget> getMonthlyBudget(String monthYear) {
-        return budgetDao.getMonthlyBudget(userId, monthYear);
+    public LiveData<MonthlyBudget> getMonthlyBudget(String month) {
+        return month == null ? new MutableLiveData<>(null) : budgetDao.getMonthlyBudget(userId, month);
     }
 
-    public LiveData<List<CategoryBudget>> getCategoryBudgets(String monthYear) {
-        return budgetDao.getCategoryBudgets(userId, monthYear);
+    public LiveData<List<CategoryBudget>> getCategoryBudgets(String month) {
+        return month == null ? new MutableLiveData<>(null) : budgetDao.getCategoryBudgets(userId, month);
     }
 
-    public void saveMonthlyBudget(double totalBudget, Map<String, Double> categoryAllocations,
-                                  String monthYear) {
-        executor.execute(() -> {
-            String budgetId = userId + "_" + monthYear;
-            budgetDao.upsertMonthlyBudget(
-                    new MonthlyBudget(budgetId, userId, monthYear, totalBudget));
+    /** Loads a month's budget; the total is under the "" key. */
+    public void loadBudget(String month, Callback<Map<String, Double>> cb) {
+        disk.execute(() -> {
+            Map<String, Double> out = new HashMap<>();
+            MonthlyBudget b = budgetDao.getMonthlyBudgetSync(userId, month);
+            if (b != null) out.put("", b.getTotalBudget());
+            for (CategoryBudget c : budgetDao.getCategoryBudgetsSync(userId, month))
+                out.put(c.getCategory(), c.getBudgetAmount());
+            main.post(() -> cb.onResult(out));
+        });
+    }
 
-            budgetDao.deleteCategoryBudgetsForMonth(userId, monthYear);
+    public void saveBudget(String month, double total, Map<String, Double> byCategory) {
+        disk.execute(() -> db.runInTransaction(() -> {
+            budgetDao.upsertMonthlyBudget(new MonthlyBudget(userId + "_" + month, userId, month, total));
+            budgetDao.deleteCategoryBudgetsForMonth(userId, month);
+            List<CategoryBudget> rows = new ArrayList<>();
+            for (Map.Entry<String, Double> e : byCategory.entrySet())
+                if (e.getValue() > 0)
+                    rows.add(new CategoryBudget(userId + "_" + month + "_" + e.getKey(),
+                            userId, month, e.getKey(), e.getValue()));
+            if (!rows.isEmpty()) budgetDao.upsertCategoryBudgets(rows);
+        }));
+    }
 
-            List<CategoryBudget> cats = new ArrayList<>();
-            for (Map.Entry<String, Double> entry : categoryAllocations.entrySet()) {
-                if (entry.getValue() > 0) {
-                    String catId = userId + "_" + monthYear + "_" + entry.getKey();
-                    cats.add(new CategoryBudget(catId, userId, monthYear,
-                                                entry.getKey(), entry.getValue()));
+    // ── Main currency ──────────────────────────────────────────────────────
+
+    public void hasExpenses(Callback<Boolean> cb) {
+        disk.execute(() -> { boolean any = expenseDao.count() > 0; main.post(() -> cb.onResult(any)); });
+    }
+
+    /** Switches the main currency, converting every expense and budget with the given rates. */
+    public void changeMainCurrency(CurrencyConfig.Currency to, Map<String, Double> rates, Runnable done) {
+        disk.execute(() -> {
+            db.runInTransaction(() -> {
+                String from = prefs.getCurrencyCode();
+                if (from.equals(to.currencyCode)) return;
+                for (Expense e : expenseDao.getAllNow()) {
+                    Money.changeMain(e, from, to.currencyCode, rates);
+                    e.setSynced(false);
+                    expenseDao.upsert(e);
                 }
-            }
-            if (!cats.isEmpty()) {
-                budgetDao.upsertCategoryBudgets(cats);
-            }
+                double factor = rates.get(to.currencyCode) / rates.get(from);
+                budgetDao.scaleMonthlyBudgets(factor);
+                budgetDao.scaleCategoryBudgets(factor);
+                List<String> buttons = new ArrayList<>(prefs.getWatchCurrencies());
+                buttons.remove(to.currencyCode);
+                buttons.add(0, to.currencyCode);
+                prefs.saveWatchCurrencies(new ArrayList<>(buttons.subList(0, Math.min(3, buttons.size()))));
+                // Last step: if it can't be saved, throwing rolls the amounts back.
+                if (!prefs.saveCurrency(to.currencyCode, to.symbol, to.countryName))
+                    throw new IllegalStateException("Couldn't save the main currency");
+            });
+            requestSync();
+            main.post(done);
         });
     }
 
     // ── Sync ───────────────────────────────────────────────────────────────
 
-    public void syncFromSheets(Runnable onComplete) {
-        if (!isSyncEnabled()) { notifyComplete(onComplete); return; }
-        SheetsApiClient.getService()
-                .fetchExpenses(getAppsScriptUrl(), userId)
-                .enqueue(new Callback<FetchResponse>() {
-                    @Override
-                    public void onResponse(Call<FetchResponse> call,
-                                           Response<FetchResponse> response) {
-                        if (!response.isSuccessful() || response.body() == null) {
-                            Log.w(TAG, "syncFromSheets: bad response " + response.code());
-                            notifyComplete(onComplete);
-                            return;
-                        }
-                        FetchResponse body = response.body();
-                        if (!"ok".equals(body.getStatus()) || body.getExpenses() == null) {
-                            Log.w(TAG, "syncFromSheets: " + body.getMessage());
-                            notifyComplete(onComplete);
-                            return;
-                        }
-                        List<Expense> sheetExpenses = new ArrayList<>();
-                        for (SheetExpense se : body.getExpenses()) {
-                            if (userId.equals(se.getUserId())) {
-                                Expense exp = new Expense(
-                                        se.getId(), se.getUserId(), se.getTitle(),
-                                        se.getAmount(), normalizeDate(se.getDate()),
-                                        se.getCategory(), "", true);
-                                exp.setBaseCurrencyCode(se.getBaseCurrencyCode());
-                                exp.setOriginalAmount(se.getOriginalAmount());
-                                sheetExpenses.add(exp);
-                            }
-                        }
-                        executor.execute(() -> {
-                            // Only insert expenses from Sheets that are genuinely new —
-                            // never overwrite local records (local is authoritative) and
-                            // never resurrect expenses the user deleted.
-                            Set<String> deletedIds = userPrefs.getDeletedExpenseIds();
-                            Set<String> localIds   = new HashSet<>(expenseDao.getAllIds(userId));
-                            List<Expense> toInsert = new ArrayList<>();
-                            for (Expense exp : sheetExpenses) {
-                                if (!deletedIds.contains(exp.getId())
-                                        && !localIds.contains(exp.getId())) {
-                                    toInsert.add(exp);
-                                }
-                            }
-                            if (!toInsert.isEmpty()) expenseDao.upsertAll(toInsert);
-                            Log.d(TAG, "syncFromSheets: inserted " + toInsert.size()
-                                    + " new of " + sheetExpenses.size() + " sheet rows");
-                            notifyComplete(onComplete);
-                        });
-                    }
-
-                    @Override
-                    public void onFailure(Call<FetchResponse> call, Throwable t) {
-                        Log.e(TAG, "syncFromSheets failed: " + t.getMessage());
-                        notifyComplete(onComplete);
-                    }
-                });
+    public boolean isSyncOn() {
+        return prefs.getSyncMode() == UserPreferences.SYNC_CUSTOM && !prefs.getAppsScriptUrl().isEmpty();
     }
 
-    /**
-     * Converts whatever date string Sheets returns into yyyy-MM-dd.
-     * Sheets returns JS Date.toString() e.g. "Wed May 28 2026 00:00:00 GMT+0100 (West Africa Time)".
-     */
-    private static String normalizeDate(String raw) {
-        if (raw == null || raw.isEmpty()) return "";
-        raw = raw.trim();
-        // Already ISO
-        if (raw.matches("\\d{4}-\\d{2}-\\d{2}.*")) return raw.substring(0, 10);
-        // JS Date.toString(): "EEE MMM d yyyy HH:mm:ss ..."  e.g. "Wed May 28 2026 00:00:00 ..."
-        try {
-            String[] parts = raw.split("\\s+");
-            if (parts.length >= 4) {
-                String candidate = parts[0] + " " + parts[1] + " " + parts[2] + " " + parts[3];
-                Date parsed = new SimpleDateFormat("EEE MMM d yyyy", Locale.ENGLISH).parse(candidate);
-                if (parsed != null)
-                    return new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(parsed);
+    public LiveData<SyncStatus> getSyncStatus() { return status; }
+
+    /** Uploads everything again, for when a different Sheet has been connected. */
+    public void onSheetConnected() {
+        disk.execute(() -> { expenseDao.markAllUnsynced(userId); requestSync(); });
+    }
+
+    public void requestSync() {
+        if (!isSyncOn() || !queued.compareAndSet(false, true)) return;
+        network.execute(() -> {
+            queued.set(false);
+            if (!isSyncOn()) return;
+            status.postValue(new SyncStatus(true, null));
+            String error = null;
+            try {
+                SyncEngine.run(store, new SheetsRemote(prefs.getAppsScriptUrl(), prefs.getSheetKey(), userId));
+            } catch (SheetsRemote.ScriptException e) {
+                error = e.getMessage();
+            } catch (IOException e) {
+                error = "Couldn't reach your Google Sheet. Your changes are safe on this phone and will sync later.";
+            } catch (Exception e) {
+                error = "Your Google Sheet sent an unexpected reply. Check the connection in Settings.";
             }
-        } catch (Exception ignored) {}
-        return raw;
-    }
-
-    private void notifyComplete(Runnable onComplete) {
-        if (onComplete != null) {
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(onComplete);
-        }
-    }
-
-    public void syncPendingExpenses() {
-        executor.execute(() -> {
-            List<Expense> unsynced = expenseDao.getUnsyncedExpenses(userId);
-            if (unsynced.isEmpty()) return;
-            for (Expense expense : unsynced) pushExpenseToSheets(expense);
+            status.postValue(new SyncStatus(false, error));
         });
     }
 
-    // ── Private helpers ────────────────────────────────────────────────────
-
-    private void pushExpenseToSheets(Expense expense) {
-        if (!isSyncEnabled()) return;
-        Map<String, Object> body = new HashMap<>();
-        body.put("action",           "add");
-        body.put("id",               expense.getId());
-        body.put("userId",           expense.getUserId());
-        body.put("title",            expense.getTitle());
-        body.put("amount",           expense.getAmount());
-        body.put("date",             expense.getDate());
-        body.put("category",         expense.getCategory());
-        body.put("notes",            expense.getNotes());
-        body.put("baseCurrencyCode", expense.getBaseCurrencyCode());
-        body.put("entryRate",        expense.getEntryRate());
-        body.put("originalAmount",   expense.getOriginalAmount());
-
-        SheetsApiClient.getService()
-                .mutateExpense(getAppsScriptUrl(), body)
-                .enqueue(new Callback<MutationResponse>() {
-                    @Override
-                    public void onResponse(Call<MutationResponse> call,
-                                           Response<MutationResponse> response) {
-                        if (response.isSuccessful() && response.body() != null
-                                && "ok".equals(response.body().getStatus())) {
-                            executor.execute(() -> expenseDao.markAsSynced(expense.getId()));
-                        } else {
-                            Log.w(TAG, "push failed for: " + expense.getId());
-                        }
-                    }
-
-                    @Override
-                    public void onFailure(Call<MutationResponse> call, Throwable t) {
-                        Log.e(TAG, "pushExpenseToSheets failed: " + t.getMessage());
-                    }
-                });
-    }
-
-    private void deleteExpenseFromSheets(String id) {
-        if (!isSyncEnabled()) return;
-        Map<String, Object> body = new HashMap<>();
-        body.put("action", "delete");
-        body.put("id",     id);
-
-        SheetsApiClient.getService()
-                .mutateExpense(getAppsScriptUrl(), body)
-                .enqueue(new Callback<MutationResponse>() {
-                    @Override
-                    public void onResponse(Call<MutationResponse> call,
-                                           Response<MutationResponse> response) {
-                        if (response.isSuccessful() && response.body() != null
-                                && "ok".equals(response.body().getStatus())) {
-                            Log.d(TAG, "deleted from Sheets: " + id);
-                        }
-                    }
-
-                    @Override
-                    public void onFailure(Call<MutationResponse> call, Throwable t) {
-                        Log.e(TAG, "deleteExpenseFromSheets failed: " + t.getMessage());
-                    }
-                });
-    }
+    private final SyncEngine.Store store = new SyncEngine.Store() {
+        @Override public Set<String> pendingDeletes()        { return prefs.getPendingDeletes(); }
+        @Override public void deleteConfirmed(String id)     { prefs.removePendingDelete(id); }
+        @Override public List<Expense> unsynced()            { return expenseDao.getUnsyncedExpenses(userId); }
+        @Override public Set<String> deletedIds()            { return prefs.getDeletedExpenseIds(); }
+        @Override public void insertMissing(List<Expense> l) { expenseDao.insertMissing(l); }
+        @Override public void markSynced(Expense pushed) {
+            db.runInTransaction(() -> {
+                Expense now = expenseDao.getById(pushed.getId());
+                if (now != null && now.sameContent(pushed)) expenseDao.markAsSynced(pushed.getId());
+            });
+        }
+    };
 }

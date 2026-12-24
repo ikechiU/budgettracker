@@ -3,7 +3,7 @@ package com.iykeafrica.budgettracker.util;
 import java.util.Arrays;
 import java.util.List;
 
-/** Holds the list of all supported currencies. */
+/** Holds the list of all supported currencies. The first one is the default. */
 public class CurrencyConfig {
 
     public static class Currency {
@@ -27,6 +27,8 @@ public class CurrencyConfig {
 
     public static List<Currency> getAll() {
         return Arrays.asList(
+                // Default
+                new Currency("🇨🇦", "Canada",         "CAD", "CA$"),
                 // Africa
                 new Currency("🇳🇬", "Nigeria",       "NGN", "₦"),
                 new Currency("🇬🇭", "Ghana",          "GHS", "GH₵"),
@@ -44,8 +46,7 @@ public class CurrencyConfig {
                 new Currency("🇲🇦", "Morocco",        "MAD", "MAD"),
                 new Currency("🇪🇬", "Egypt",          "EGP", "E£"),
                 // Americas
-                new Currency("🇺🇸", "United States",  "USD", "$"),
-                new Currency("🇨🇦", "Canada",         "CAD", "CA$"),
+                new Currency("🇺🇸", "United States",  "USD", "US$"),
                 new Currency("🇧🇷", "Brazil",         "BRL", "R$"),
                 new Currency("🇲🇽", "Mexico",         "MXN", "MX$"),
                 new Currency("🇦🇷", "Argentina",      "ARS", "ARS$"),
@@ -66,11 +67,17 @@ public class CurrencyConfig {
         );
     }
 
-    /** Finds a Currency by code; falls back to Nigeria if not found. */
+    /** Dollar users see a plain "$" for their own currency; other dollars keep a prefix. */
+    public static String symbol(String code, String mainCode) {
+        if (code.equals(mainCode) && "CAD USD AUD SGD MXN ARS".contains(code)) return "$";
+        return findByCode(code).symbol;
+    }
+
+    /** Finds a Currency by code; an unknown code is shown as itself. */
     public static Currency findByCode(String code) {
         for (Currency c : getAll()) {
             if (c.currencyCode.equals(code)) return c;
         }
-        return getAll().get(0);
+        return new Currency("", code, code, code + " ");
     }
 }

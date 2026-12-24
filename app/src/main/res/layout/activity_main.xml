@@ -1,358 +1,255 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/rootLayout"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_screen"
-    android:fitsSystemWindows="true">
+    android:orientation="vertical">
 
-    <com.google.android.material.appbar.AppBarLayout
-        android:id="@+id/appBarLayout"
+    <LinearLayout
+        android:id="@+id/hero"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_gradient_appbar"
-        app:elevation="0dp">
+        android:background="@color/hero"
+        android:orientation="vertical">
 
-        <com.google.android.material.appbar.CollapsingToolbarLayout
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="12dp"
+            android:paddingTop="4dp">
+
+            <ImageButton
+                android:id="@+id/btnPrev"
+                style="@style/HeroIcon"
+                android:contentDescription="@string/previous_month"
+                app:srcCompat="@drawable/ic_prev" />
+
+            <TextView
+                android:id="@+id/tvMonth"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:gravity="center"
+                android:minHeight="48dp"
+                android:textColor="@color/white"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                tools:text="December 2026" />
+
+            <ImageButton
+                android:id="@+id/btnNext"
+                style="@style/HeroIcon"
+                android:contentDescription="@string/next_month"
+                app:srcCompat="@drawable/ic_next" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="24dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="22dp">
+
+            <TextView
+                android:id="@+id/tvHeroLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/hero_text"
+                android:textSize="15sp"
+                tools:text="Left to spend" />
+
+            <TextView
+                android:id="@+id/tvHeroAmount"
+                android:layout_width="match_parent"
+                android:layout_height="60dp"
+                android:gravity="center_vertical"
+                android:maxLines="1"
+                android:textColor="@color/white"
+                android:textStyle="bold"
+                app:autoSizeMaxTextSize="46sp"
+                app:autoSizeMinTextSize="20sp"
+                app:autoSizeTextType="uniform"
+                tools:text="$1,240" />
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/progressBudget"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:max="100"
+                app:indicatorColor="@color/accent"
+                app:trackColor="@color/hero_track"
+                app:trackCornerRadius="6dp"
+                app:trackStopIndicatorSize="0dp"
+                app:indicatorTrackGapSize="0dp"
+                app:trackThickness="12dp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingTop="?attr/actionBarSize">
+                android:layout_marginTop="10dp">
 
-                <!-- White budget card floating on gradient -->
-                <androidx.cardview.widget.CardView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:layout_marginTop="12dp"
-                    android:layout_marginBottom="4dp"
-                    app:cardCornerRadius="20dp"
-                    app:cardElevation="8dp"
-                    app:cardBackgroundColor="@color/surface_card">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="20dp">
-
-                        <TextView
-                            android:id="@+id/tvTotalLabel"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Total Expenses"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="12sp"
-                            android:letterSpacing="0.05" />
-
-                        <!-- Spent amount row -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:layout_marginTop="4dp">
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical">
-
-                                <TextView
-                                    android:id="@+id/tvCurrencySymbol"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="₦"
-                                    android:textColor="@color/blue_500"
-                                    android:textSize="20sp"
-                                    android:textStyle="bold"
-                                    android:layout_marginEnd="4dp" />
-
-                                <TextView
-                                    android:id="@+id/tvTotal"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="0.00"
-                                    android:textColor="@color/text_primary"
-                                    android:textSize="34sp"
-                                    android:textStyle="bold" />
-                            </LinearLayout>
-
-                            <!-- Budget target (shown only when budget is set) -->
-                            <LinearLayout
-                                android:id="@+id/layoutBudgetTarget"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:orientation="vertical"
-                                android:gravity="end"
-                                android:visibility="gone">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Budget"
-                                    android:textColor="@color/text_secondary"
-                                    android:textSize="11sp" />
-
-                                <TextView
-                                    android:id="@+id/tvBudgetAmount"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="₦0"
-                                    android:textColor="@color/text_primary"
-                                    android:textSize="15sp"
-                                    android:textStyle="bold" />
-                            </LinearLayout>
-                        </LinearLayout>
-
-                        <!-- Progress bar (shown only when budget is set) -->
-                        <ProgressBar
-                            android:id="@+id/progressBudget"
-                            style="?android:attr/progressBarStyleHorizontal"
-                            android:layout_width="match_parent"
-                            android:layout_height="8dp"
-                            android:layout_marginTop="14dp"
-                            android:max="100"
-                            android:progress="0"
-                            android:progressBackgroundTint="@color/divider"
-                            android:progressTint="@color/blue_500"
-                            android:visibility="gone" />
-
-                        <!-- Remaining / over-budget line (shown only when budget is set) -->
-                        <TextView
-                            android:id="@+id/tvBudgetRemaining"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="12sp"
-                            android:visibility="gone" />
-
-                        <!-- Prompt when no budget set -->
-                        <TextView
-                            android:id="@+id/tvSetBudgetPrompt"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="Tap the calendar icon to set a monthly budget"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="12sp" />
-
-                    </LinearLayout>
-                </androidx.cardview.widget.CardView>
-
-                <!-- Currency chip strip (visible when 2+ watch currencies) -->
-                <HorizontalScrollView
-                    android:id="@+id/scrollChips"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_marginEnd="12dp"
-                    android:layout_marginTop="8dp"
-                    android:scrollbars="none"
-                    android:visibility="gone">
-
-                    <LinearLayout
-                        android:id="@+id/chipContainer"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:padding="2dp" />
-
-                </HorizontalScrollView>
-
-                <!-- Expense count label -->
                 <TextView
-                    android:id="@+id/tvExpenseCount"
+                    android:id="@+id/tvSpent"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="@color/white"
+                    android:textSize="14sp"
+                    tools:text="$760 spent" />
+
+                <TextView
+                    android:id="@+id/tvBudget"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="20dp"
-                    android:layout_marginTop="10dp"
-                    android:layout_marginBottom="12dp"
-                    android:text="Expenses (0)"
-                    android:textSize="13sp"
-                    android:textStyle="bold"
-                    android:textColor="#FFFFFF"
-                    android:alpha="0.9" />
-
+                    android:textColor="@color/white"
+                    android:textSize="14sp"
+                    tools:text="$2,000 budget" />
             </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
 
-            <androidx.appcompat.widget.Toolbar
-                android:id="@+id/toolbar"
-                android:layout_width="match_parent"
-                android:layout_height="?attr/actionBarSize"
-                android:background="@android:color/transparent"
-                app:layout_collapseMode="pin">
+    <LinearLayout
+        android:id="@+id/searchBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="12dp"
+        android:visibility="gone"
+        tools:visibility="visible">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Budget Tracker"
-                    android:textColor="#FFFFFF"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
+        <EditText
+            android:id="@+id/etSearch"
+            style="@style/SoftField"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="@string/search_hint"
+            android:imeOptions="actionSearch"
+            android:importantForAutofill="no"
+            android:inputType="text" />
 
-                <!-- Declared first = renders rightmost. Each subsequent button renders one step left. -->
-
-                <ImageButton
-                    android:id="@+id/btnSettings"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="4dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Settings"
-                    android:src="@drawable/ic_settings"
-                    android:tint="#FFFFFF" />
-
-                <ImageButton
-                    android:id="@+id/btnDarkMode"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="2dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Toggle dark mode"
-                    android:src="@drawable/ic_dark_mode"
-                    android:tint="#FFFFFF" />
-
-                <ProgressBar
-                    android:id="@+id/progressBarSync"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="2dp"
-                    android:indeterminateTint="#FFFFFF"
-                    android:visibility="gone" />
-
-                <ImageButton
-                    android:id="@+id/btnRefresh"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="2dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Sync"
-                    android:src="@drawable/ic_sync"
-                    android:tint="#FFFFFF" />
-
-                <ImageButton
-                    android:id="@+id/btnFilter"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="2dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Filter Month"
-                    android:src="@drawable/ic_calendar_month"
-                    android:tint="#FFFFFF" />
-
-                <!-- Set Budget -->
-                <ImageButton
-                    android:id="@+id/btnSetBudget"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="2dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Set budget"
-                    android:src="@drawable/ic_savings"
-                    android:tint="#FFFFFF" />
-
-                <!-- Toggle By Month / By Category -->
-                <ImageButton
-                    android:id="@+id/btnToggleView"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_gravity="end"
-                    android:layout_marginEnd="2dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Toggle view"
-                    android:src="@drawable/ic_swap_horiz"
-                    android:tint="#FFFFFF" />
-
-            </androidx.appcompat.widget.Toolbar>
-
-        </com.google.android.material.appbar.CollapsingToolbarLayout>
-    </com.google.android.material.appbar.AppBarLayout>
+        <ImageButton
+            android:id="@+id/btnCloseSearch"
+            style="@style/HeroIcon"
+            android:contentDescription="@string/close_search"
+            app:srcCompat="@drawable/ic_close"
+            app:tint="@color/text_primary" />
+    </LinearLayout>
 
     <FrameLayout
+        android:id="@+id/content"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior">
-
-        <LinearLayout
-            android:id="@+id/layoutEmpty"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:paddingTop="48dp"
-            android:paddingBottom="48dp"
-            android:paddingStart="32dp"
-            android:paddingEnd="32dp"
-            android:visibility="gone">
-
-            <ImageView
-                android:layout_width="120dp"
-                android:layout_height="120dp"
-                android:src="@drawable/ic_empty_state"
-                android:layout_marginBottom="20dp"
-                android:contentDescription="No expenses" />
-
-            <TextView
-                android:id="@+id/tvEmpty"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="No expenses yet"
-                android:textColor="@color/text_primary"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                android:gravity="center" />
-
-            <TextView
-                android:id="@+id/tvEmptySub"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Tap + to add your first expense"
-                android:textColor="@color/text_secondary"
-                android:textSize="14sp"
-                android:gravity="center" />
-
-        </LinearLayout>
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recyclerView"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
             android:paddingTop="8dp"
-            android:paddingBottom="96dp"
-            android:nestedScrollingEnabled="true" />
+            android:paddingBottom="24dp" />
+
+        <ScrollView
+            android:id="@+id/layoutEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="32dp">
+
+                <ImageView
+                    android:id="@+id/ivEmpty"
+                    android:layout_width="120dp"
+                    android:layout_height="120dp"
+                    android:importantForAccessibility="no"
+                    app:srcCompat="@drawable/ic_empty_state" />
+
+                <TextView
+                    android:id="@+id/tvEmpty"
+                    style="@style/Heading"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:gravity="center" />
+
+                <TextView
+                    android:id="@+id/tvEmptySub"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="15sp" />
+            </LinearLayout>
+        </ScrollView>
     </FrameLayout>
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fab"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="24dp"
-        android:contentDescription="Add expense"
-        android:src="@drawable/ic_add"
-        app:backgroundTint="@color/blue_500"
-        app:tint="#FFFFFF"
-        app:elevation="6dp" />
+        android:background="@color/bg_screen"
+        android:orientation="vertical">
 
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="6dp">
+
+            <TextView
+                android:id="@+id/navHome"
+                style="@style/NavTab"
+                android:text="@string/nav_home"
+                app:drawableTopCompat="@drawable/ic_nav_home" />
+
+            <TextView
+                android:id="@+id/navInsights"
+                style="@style/NavTab"
+                android:text="@string/nav_insights"
+                app:drawableTopCompat="@drawable/ic_nav_insights" />
+
+            <ImageButton
+                android:id="@+id/btnAdd"
+                android:layout_width="60dp"
+                android:layout_height="60dp"
+                android:layout_marginHorizontal="6dp"
+                android:background="@drawable/bg_add"
+                android:contentDescription="@string/add_expense"
+                app:srcCompat="@drawable/ic_plus"
+                app:tint="@color/on_action" />
+
+            <TextView
+                android:id="@+id/navBudget"
+                style="@style/NavTab"
+                android:text="@string/nav_budget"
+                app:drawableTopCompat="@drawable/ic_nav_budget" />
+
+            <TextView
+                android:id="@+id/navSettings"
+                style="@style/NavTab"
+                android:text="@string/nav_settings"
+                app:drawableTopCompat="@drawable/ic_nav_settings" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Surface -->
-    <color name="bg_screen">#0F172A</color>
-    <color name="surface_card">#1E293B</color>
-
-    <!-- Text -->
-    <color name="text_primary">#F1F5F9</color>
-    <color name="text_secondary">#94A3B8</color>
-
-    <!-- Divider & handle -->
-    <color name="divider">#334155</color>
+    <color name="hero">#12386B</color>
+    <color name="blue_500">#8CC0F5</color>
+    <color name="on_action">#0B1B2D</color>
+    <color name="bg_screen">#10161E</color>
+    <color name="surface_card">#10161E</color>
+    <color name="soft">#1C2632</color>
+    <color name="text_primary">#F2F5F8</color>
+    <color name="text_secondary">#A3AFBD</color>
+    <color name="divider">#283443</color>
     <color name="handle">#475569</color>
-
-    <!-- Status colors unchanged in dark -->
-    <color name="status_ok">#4FC3F7</color>
-    <color name="status_warn">#FFB74D</color>
-    <color name="status_danger">#EF9A9A</color>
+    <color name="danger">#FFB4AB</color>
+    <color name="on_danger">#5C0A05</color>
+    <color name="ok">#8FD8A2</color>
+    <color name="warn">#FFC78A</color>
+    <color name="snack">#F2F5F8</color>
+    <color name="on_snack">#14202E</color>
+    <color name="snack_action">#1B5FA8</color>
 </resources>

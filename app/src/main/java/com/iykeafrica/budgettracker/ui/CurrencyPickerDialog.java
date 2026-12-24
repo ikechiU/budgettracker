@@ -2,7 +2,6 @@ package com.iykeafrica.budgettracker.ui;
 
 import android.app.Dialog;
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.text.Editable;
@@ -36,8 +35,12 @@ public class CurrencyPickerDialog extends Dialog {
 
     private final OnCurrencySelectedListener listener;
 
-    public CurrencyPickerDialog(@NonNull Context context, OnCurrencySelectedListener listener) {
+    private final boolean firstRun;
+
+    /** @param firstRun shows the welcome text and requires a choice */
+    public CurrencyPickerDialog(@NonNull Context context, boolean firstRun, OnCurrencySelectedListener listener) {
         super(context);
+        this.firstRun = firstRun;
         this.listener = listener;
     }
 
@@ -50,11 +53,15 @@ public class CurrencyPickerDialog extends Dialog {
         if (getWindow() != null) {
             getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
                                   ViewGroup.LayoutParams.MATCH_PARENT);
-            getWindow().setBackgroundDrawable(new ColorDrawable(Color.WHITE));
+            getWindow().setBackgroundDrawable(new ColorDrawable(androidx.core.content.ContextCompat.getColor(getContext(), R.color.surface_card)));
         }
 
-        setCancelable(false);
+        setCancelable(!firstRun);
         setCanceledOnTouchOutside(false);
+        if (!firstRun) {
+            ((TextView) findViewById(R.id.tvPickerTitle)).setText("Choose a currency");
+            ((TextView) findViewById(R.id.tvPickerSub)).setText("Amounts are converted to your main currency");
+        }
 
         setupSearch();
         setupList();
@@ -107,10 +114,10 @@ public class CurrencyPickerDialog extends Dialog {
             if (query.isEmpty()) {
                 filteredList.addAll(fullList);
             } else {
-                String lower = query.toLowerCase();
+                String lower = query.toLowerCase(java.util.Locale.ROOT);
                 for (CurrencyConfig.Currency c : fullList) {
-                    if (c.countryName.toLowerCase().contains(lower)
-                            || c.currencyCode.toLowerCase().contains(lower)
+                    if (c.countryName.toLowerCase(java.util.Locale.ROOT).contains(lower)
+                            || c.currencyCode.toLowerCase(java.util.Locale.ROOT).contains(lower)
                             || c.symbol.contains(query)) {
                         filteredList.add(c);
                     }

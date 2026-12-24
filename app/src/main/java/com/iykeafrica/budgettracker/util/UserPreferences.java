@@ -31,16 +31,21 @@ public class UserPreferences {
     private static final String KEY_APPS_SCRIPT_URL  = "apps_script_url";
     private static final String KEY_SYNC_MODE        = "sync_mode";
     private static final String KEY_WATCH_CURRENCIES = "watch_currencies";
-    private static final String KEY_ACTIVE_CURRENCY  = "active_currency";
     private static final String KEY_RATES_JSON       = "rates_json";
     private static final String KEY_RATES_TS         = "rates_ts";
     private static final String KEY_DELETED_IDS      = "deleted_expense_ids";
+
+    private static final String KEY_PENDING_DELETES  = "pending_delete_ids";
+    private static final String KEY_SHEET_KEY        = "sheet_access_key";
+    private static final String KEY_SYNC_NOTICE      = "shared_sheet_notice";
+
+    private static final CurrencyConfig.Currency DEFAULT = CurrencyConfig.getAll().get(0);
 
     private static final Gson GSON = new Gson();
 
     /** Sync mode constants */
     public static final int SYNC_LOCAL   = 0;  // no network sync, hide sync icon
-    public static final int SYNC_DEFAULT = 1;  // use developer's shared sheet
+    private static final int SYNC_SHARED = 1;  // retired: the developer's shared sheet
     public static final int SYNC_CUSTOM  = 2;  // user's own Apps Script URL
 
     private final SharedPreferences prefs;
@@ -64,18 +69,18 @@ public class UserPreferences {
 
     // ── Currency ───────────────────────────────────────────────────────────
 
-    public void saveCurrency(String code, String symbol, String countryName) {
-        prefs.edit()
+    public boolean saveCurrency(String code, String symbol, String countryName) {
+        return prefs.edit()
                 .putString(KEY_CURRENCY_CODE,   code)
                 .putString(KEY_CURRENCY_SYMBOL, symbol)
                 .putString(KEY_COUNTRY_NAME,    countryName)
                 .putBoolean(KEY_SETUP_DONE,     true)
-                .apply();
+                .commit();
     }
 
-    public String getCurrencyCode()   { return prefs.getString(KEY_CURRENCY_CODE,   "NGN"); }
-    public String getCurrencySymbol() { return prefs.getString(KEY_CURRENCY_SYMBOL, "₦"); }
-    public String getCountryName()    { return prefs.getString(KEY_COUNTRY_NAME,    "Nigeria"); }
+    public String getCurrencyCode()   { return prefs.getString(KEY_CURRENCY_CODE,   DEFAULT.currencyCode); }
+    public String getCurrencySymbol() { return CurrencyConfig.symbol(getCurrencyCode(), getCurrencyCode()); }
+    public String getCountryName()    { return prefs.getString(KEY_COUNTRY_NAME,    DEFAULT.countryName); }
 
     // ── Dark mode ──────────────────────────────────────────────────────────
 
@@ -102,11 +107,39 @@ public class UserPreferences {
     // ── Sync mode ──────────────────────────────────────────────────────────
 
     public int getSyncMode() {
-        return prefs.getInt(KEY_SYNC_MODE, SYNC_DEFAULT);
+        return prefs.getInt(KEY_SYNC_MODE, SYNC_LOCAL);
     }
 
     public void saveSyncMode(int mode) {
         prefs.edit().putInt(KEY_SYNC_MODE, mode).apply();
+    }
+
+    /**
+     * Older versions sent expenses to one shared Google Sheet unless told otherwise.
+     * That option is gone: anyone who was on it now keeps their data on the phone.
+     */
+    public void leaveSharedSheet() {
+        boolean chosen = prefs.contains(KEY_SYNC_MODE);
+        if (chosen && getSyncMode() != SYNC_SHARED) return;
+        prefs.edit().putInt(KEY_SYNC_MODE, SYNC_LOCAL)
+                .putBoolean(KEY_SYNC_NOTICE, chosen || isSetupDone()).apply();
+    }
+
+    /** True once, for people moved off the shared sheet. */
+    public boolean takeSharedSheetNotice() {
+        boolean show = prefs.getBoolean(KEY_SYNC_NOTICE, false);
+        if (show) prefs.edit().remove(KEY_SYNC_NOTICE).apply();
+        return show;
+    }
+
+    /** Secret shared only with the user's own Apps Script. */
+    public synchronized String getSheetKey() {
+        String k = prefs.getString(KEY_SHEET_KEY, null);
+        if (k == null) {
+            k = UUID.randomUUID().toString().replace("-", "");
+            prefs.edit().putString(KEY_SHEET_KEY, k).apply();
+        }
+        return k;
     }
 
     // ── Watch currencies (multi-currency chip strip) ───────────────────────
@@ -130,16 +163,6 @@ public class UserPreferences {
         prefs.edit().putString(KEY_WATCH_CURRENCIES, GSON.toJson(codes)).apply();
     }
 
-    // ── Active display currency ────────────────────────────────────────────
-
-    public String getActiveCurrencyCode() {
-        return prefs.getString(KEY_ACTIVE_CURRENCY, getCurrencyCode());
-    }
-
-    public void saveActiveCurrencyCode(String code) {
-        prefs.edit().putString(KEY_ACTIVE_CURRENCY, code).apply();
-    }
-
     // ── Exchange rate cache ────────────────────────────────────────────────
 
     public String getRatesJson() { return prefs.getString(KEY_RATES_JSON, ""); }
@@ -157,11 +180,35 @@ public class UserPreferences {
         return new HashSet<>(prefs.getStringSet(KEY_DELETED_IDS, new HashSet<>()));
     }
 
-    /** Marks an expense ID as deleted so it won't be re-inserted during sync. */
-    public void addDeletedExpenseId(String id) {
-        Set<String> ids = getDeletedExpenseIds();
-        ids.add(id);
-        prefs.edit().putStringSet(KEY_DELETED_IDS, ids).apply();
+    public Set<String> getPendingDeletes() {
+        return new HashSet<>(prefs.getStringSet(KEY_PENDING_DELETES, new HashSet<>()));
+    }
+
+    /** Remembers a deleted ID so sync can't bring it back, and optionally tells the Sheet. */
+    public void addDeleted(String id, boolean tellSheet) {
+        synchronized (LOCK) {
+            edit(KEY_DELETED_IDS, id, true);
+            if (tellSheet) edit(KEY_PENDING_DELETES, id, true);
+        }
+    }
+
+    public void removeDeleted(String id) {
+        synchronized (LOCK) {
+            edit(KEY_DELETED_IDS, id, false);
+            edit(KEY_PENDING_DELETES, id, false);
+        }
+    }
+
+    public void removePendingDelete(String id) {
+        synchronized (LOCK) { edit(KEY_PENDING_DELETES, id, false); }
+    }
+
+    private static final Object LOCK = new Object();
+
+    private void edit(String key, String id, boolean add) {
+        Set<String> ids = new HashSet<>(prefs.getStringSet(key, new HashSet<>()));
+        if (add) ids.add(id); else ids.remove(id);
+        prefs.edit().putStringSet(key, ids).apply();
     }
 
     // ── Setup flag ─────────────────────────────────────────────────────────

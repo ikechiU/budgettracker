@@ -45,6 +45,17 @@ public class Expense {
         this.originalAmount   = 0;
     }
 
+    /** True when every user-entered field matches. */
+    public boolean sameContent(Expense o) {
+        return o != null && java.util.Objects.equals(title, o.title)
+                && Double.compare(amount, o.amount) == 0
+                && java.util.Objects.equals(date, o.date)
+                && java.util.Objects.equals(category, o.category)
+                && getNotes().equals(o.getNotes())
+                && getBaseCurrencyCode().equals(o.getBaseCurrencyCode())
+                && Double.compare(originalAmount, o.originalAmount) == 0;
+    }
+
     @NonNull public String getId()        { return id; }
     public String getUserId()             { return userId; }
     public String getTitle()              { return title; }

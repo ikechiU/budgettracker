@@ -11,11 +11,12 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#1B6CA8"
+        android:background="@color/hero"
         android:orientation="vertical"
         android:padding="24dp">
 
         <TextView
+            android:id="@+id/tvPickerTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Welcome to Budget Tracker"
@@ -24,11 +25,12 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/tvPickerSub"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:text="Select your country and currency to get started"
-            android:textColor="#CCE4FF"
+            android:textColor="@color/hero_text"
             android:textSize="14sp" />
 
     </LinearLayout>
@@ -38,9 +40,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:hint="Search country or currency"
-        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
         android:layout_margin="16dp"
-        app:startIconDrawable="@android:drawable/ic_menu_search">
+        app:startIconDrawable="@drawable/ic_search">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/etCurrencySearch"

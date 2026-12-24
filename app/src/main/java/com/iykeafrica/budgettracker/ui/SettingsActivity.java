@@ -16,58 +16,53 @@ import android.widget.RadioButton;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.appcompat.widget.Toolbar;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.textfield.TextInputEditText;
-import com.iykeafrica.budgettracker.BuildConfig;
 import com.iykeafrica.budgettracker.R;
-import com.iykeafrica.budgettracker.data.remote.FetchResponse;
-import com.iykeafrica.budgettracker.data.remote.SheetsApiClient;
+import com.iykeafrica.budgettracker.data.remote.SheetsRemote;
+import com.iykeafrica.budgettracker.data.repository.ExpenseRepository;
 import com.iykeafrica.budgettracker.util.CurrencyConfig;
+import com.iykeafrica.budgettracker.util.ExchangeRateCache;
+import com.iykeafrica.budgettracker.util.Money;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class SettingsActivity extends AppCompatActivity {
 
+    private java.util.Map<String, Double> rates;
     private UserPreferences prefs;
     private int             selectedMode;
 
-    private MaterialCardView  cardLocal, cardDefault, cardCustom;
-    private RadioButton       rbLocal, rbDefault, rbCustom;
+    private MaterialCardView  cardLocal, cardCustom;
+    private RadioButton       rbLocal, rbCustom;
     private View              layoutCustomUrl;
     private TextInputEditText etScriptUrl;
     private TextView          tvConnectionStatus;
     private MaterialButton    btnVerifySave;
     private LinearLayout      layoutWatchedCurrencies;
 
-    private static final int SELECTED_STROKE   = 0xFF1B6CA8;
-    private static final int UNSELECTED_STROKE = 0x00000000;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         AppCompatDelegate.setDefaultNightMode(
                 new UserPreferences(this).getDarkMode());
         super.onCreate(savedInstanceState);
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_settings);
 
-        boolean isNight = (getResources().getConfiguration().uiMode &
-                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-                android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        new androidx.core.view.WindowInsetsControllerCompat(
-                getWindow(), getWindow().getDecorView())
-                .setAppearanceLightStatusBars(!isNight);
+        Screens.edgeToEdge(this, findViewById(R.id.hero), findViewById(R.id.scroll));
 
         prefs = new UserPreferences(this);
         selectedMode = prefs.getSyncMode();
@@ -92,10 +87,8 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void bindViews() {
         cardLocal    = findViewById(R.id.cardLocal);
-        cardDefault  = findViewById(R.id.cardDefault);
         cardCustom   = findViewById(R.id.cardCustom);
         rbLocal      = findViewById(R.id.rbLocal);
-        rbDefault    = findViewById(R.id.rbDefault);
         rbCustom     = findViewById(R.id.rbCustom);
         layoutCustomUrl     = findViewById(R.id.layoutCustomUrl);
         etScriptUrl         = findViewById(R.id.etScriptUrl);
@@ -115,16 +108,37 @@ public class SettingsActivity extends AppCompatActivity {
                     .getPackageInfo(getPackageName(), 0).versionName);
         } catch (Exception e) { tvVersion.setText("—"); }
 
-        cardLocal.setOnClickListener(v -> applySelection(UserPreferences.SYNC_LOCAL));
-        cardDefault.setOnClickListener(v -> applySelection(UserPreferences.SYNC_DEFAULT));
-        cardCustom.setOnClickListener(v -> applySelection(UserPreferences.SYNC_CUSTOM));
+        cardLocal.setOnClickListener(v -> select(UserPreferences.SYNC_LOCAL));
+        cardCustom.setOnClickListener(v -> select(UserPreferences.SYNC_CUSTOM));
 
         btnVerifySave.setOnClickListener(v -> verifyAndSave());
         findViewById(R.id.btnHowToSetUp).setOnClickListener(v -> showSetupGuide());
-        findViewById(R.id.btnSave).setOnClickListener(v -> saveAndExit());
+        ExpenseRepository repo = ExpenseRepository.get(this);
+        findViewById(R.id.btnSyncNow).setOnClickListener(v -> repo.requestSync());
+        repo.getSyncStatus().observe(this, st -> {
+            findViewById(R.id.btnSyncNow).setEnabled(!st.running);
+            ((TextView) findViewById(R.id.tvSyncStatus)).setText(st.running ? "Syncing…"
+                    : st.error != null ? st.error : "Up to date with your Google Sheet");
+        });
+        refreshSyncRow();
+
+        MaterialButtonToggleGroup theme = findViewById(R.id.themeGroup);
+        int mode = prefs.getDarkMode();
+        theme.check(mode == AppCompatDelegate.MODE_NIGHT_YES ? R.id.themeDark
+                : mode == AppCompatDelegate.MODE_NIGHT_NO ? R.id.themeLight : R.id.themeSystem);
+        theme.addOnButtonCheckedListener((g, id, on) -> {
+            if (!on) return;
+            int m = id == R.id.themeDark ? AppCompatDelegate.MODE_NIGHT_YES
+                    : id == R.id.themeLight ? AppCompatDelegate.MODE_NIGHT_NO
+                    : AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
+            prefs.saveDarkMode(m);
+            AppCompatDelegate.setDefaultNightMode(m);
+        });
 
         layoutWatchedCurrencies = findViewById(R.id.layoutWatchedCurrencies);
         findViewById(R.id.btnAddCurrency).setOnClickListener(v -> addWatchCurrency());
+        findViewById(R.id.btnChangeMain).setOnClickListener(v -> changeMainCurrency());
+        ExchangeRateCache.fetchIfStale(this, r -> rates = r);
     }
 
     // ── My Currencies ──────────────────────────────────────────────────────
@@ -138,7 +152,7 @@ public class SettingsActivity extends AppCompatActivity {
         for (int i = 0; i < watches.size(); i++) {
             String code = watches.get(i);
             CurrencyConfig.Currency c = CurrencyConfig.findByCode(code);
-            boolean isPrimary = code.equals(primaryCode) || i == 0;
+            boolean isPrimary = code.equals(primaryCode);
 
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -149,39 +163,27 @@ public class SettingsActivity extends AppCompatActivity {
             rowLp.bottomMargin = (int)(10 * dp);
             row.setLayoutParams(rowLp);
 
-            // Colour dot
-            View dot = new View(this);
-            GradientDrawable circle = new GradientDrawable();
-            circle.setShape(GradientDrawable.OVAL);
-            int[] dotColors = {0xFF1B6CA8, 0xFFE53935, 0xFF43A047, 0xFF8E24AA};
-            circle.setColor(dotColors[Math.abs(code.hashCode()) % dotColors.length]);
-            dot.setBackground(circle);
-            LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(
-                    (int)(10*dp), (int)(10*dp));
-            dotLp.rightMargin = (int)(12*dp);
-            dot.setLayoutParams(dotLp);
-
             // Currency label
             TextView tvLabel = new TextView(this);
             tvLabel.setLayoutParams(new LinearLayout.LayoutParams(0,
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            tvLabel.setText(c.flag + "  " + c.symbol + " " + code
-                    + (isPrimary ? "  (primary)" : ""));
+            tvLabel.setText(c.flag + "  " + CurrencyConfig.symbol(code, primaryCode).trim() + " " + code
+                    + (isPrimary ? "  (main)" : ""));
             tvLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            tvLabel.setTextColor(getResources().getColor(R.color.text_primary, getTheme()));
+            tvLabel.setTextColor(getColorCompat(R.color.text_primary));
             if (isPrimary) tvLabel.setTypeface(Typeface.DEFAULT_BOLD);
 
             // Remove button (disabled for primary)
             ImageButton btnRemove = new ImageButton(this);
-            btnRemove.setImageResource(android.R.drawable.ic_menu_close_clear_cancel);
+            btnRemove.setImageResource(R.drawable.ic_close);
             btnRemove.setBackground(null);
-            btnRemove.setColorFilter(getResources().getColor(R.color.text_secondary, getTheme()));
+            btnRemove.setContentDescription("Remove " + code);
+            btnRemove.setColorFilter(getColorCompat(R.color.text_secondary));
             LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
-                    (int)(32*dp), (int)(32*dp));
+                    (int)(48*dp), (int)(48*dp));
             btnRemove.setLayoutParams(btnLp);
             if (isPrimary) {
-                btnRemove.setAlpha(0.3f);
-                btnRemove.setEnabled(false);
+                btnRemove.setVisibility(View.INVISIBLE);
             } else {
                 final String finalCode = code;
                 btnRemove.setOnClickListener(v -> {
@@ -189,15 +191,11 @@ public class SettingsActivity extends AppCompatActivity {
                     updated.remove(finalCode);
                     if (updated.isEmpty()) updated.add(prefs.getCurrencyCode());
                     prefs.saveWatchCurrencies(updated);
-                    // If active display was the removed currency, reset to primary
-                    if (finalCode.equals(prefs.getActiveCurrencyCode()))
-                        prefs.saveActiveCurrencyCode(updated.get(0));
                     refreshWatchedCurrencies();
                     Toast.makeText(this, code + " removed", Toast.LENGTH_SHORT).show();
                 });
             }
 
-            row.addView(dot);
             row.addView(tvLabel);
             row.addView(btnRemove);
 
@@ -209,7 +207,7 @@ public class SettingsActivity extends AppCompatActivity {
                         LinearLayout.LayoutParams.WRAP_CONTENT));
                 wrapper.addView(row);
                 View divider = new View(this);
-                divider.setBackgroundColor(getResources().getColor(R.color.divider, getTheme()));
+                divider.setBackgroundColor(getColorCompat(R.color.divider));
                 LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, (int)(1*dp));
                 divLp.bottomMargin = (int)(10*dp);
@@ -226,9 +224,30 @@ public class SettingsActivity extends AppCompatActivity {
         btnAdd.setVisibility(watches.size() >= 3 ? View.GONE : View.VISIBLE);
     }
 
+    private void changeMainCurrency() {
+        new CurrencyPickerDialog(this, false, (code, symbol, name) -> {
+            String from = prefs.getCurrencyCode();
+            if (code.equals(from)) return;
+            if (!Money.hasRate(rates, code) || !Money.hasRate(rates, from)) {
+                Toast.makeText(this, "Connect to the internet to get exchange rates, then try again", Toast.LENGTH_LONG).show();
+                return;
+            }
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle("Change main currency to " + code + "?")
+                    .setMessage("Your expenses and budgets will be converted from " + from + " to " + code
+                            + " at today's rate. The amounts you originally entered are kept.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Convert", (d, w) -> ExpenseRepository.get(this).changeMainCurrency(
+                            CurrencyConfig.findByCode(code), rates, () -> {
+                                if (!isDestroyed()) refreshWatchedCurrencies();
+                            }))
+                    .show();
+        }).show();
+    }
+
     private void addWatchCurrency() {
         List<String> current = prefs.getWatchCurrencies();
-        new CurrencyPickerDialog(this, (code, symbol, countryName) -> {
+        new CurrencyPickerDialog(this, false, (code, symbol, countryName) -> {
             if (current.contains(code)) {
                 Toast.makeText(this, code + " is already in your list", Toast.LENGTH_SHORT).show();
                 return;
@@ -245,15 +264,12 @@ public class SettingsActivity extends AppCompatActivity {
         selectedMode = mode;
 
         rbLocal.setChecked(mode == UserPreferences.SYNC_LOCAL);
-        rbDefault.setChecked(mode == UserPreferences.SYNC_DEFAULT);
         rbCustom.setChecked(mode == UserPreferences.SYNC_CUSTOM);
 
         cardLocal.setStrokeColor(mode == UserPreferences.SYNC_LOCAL
-                ? SELECTED_STROKE : getResources().getColor(R.color.divider, getTheme()));
-        cardDefault.setStrokeColor(mode == UserPreferences.SYNC_DEFAULT
-                ? SELECTED_STROKE : getResources().getColor(R.color.divider, getTheme()));
+                ? getColorCompat(R.color.blue_500) : getColorCompat(R.color.divider));
         cardCustom.setStrokeColor(mode == UserPreferences.SYNC_CUSTOM
-                ? SELECTED_STROKE : getResources().getColor(R.color.divider, getTheme()));
+                ? getColorCompat(R.color.blue_500) : getColorCompat(R.color.divider));
 
         layoutCustomUrl.setVisibility(
                 mode == UserPreferences.SYNC_CUSTOM ? View.VISIBLE : View.GONE);
@@ -265,63 +281,67 @@ public class SettingsActivity extends AppCompatActivity {
     // ── Verify custom URL ──────────────────────────────────────────────────
 
     private void verifyAndSave() {
-        String url = etScriptUrl.getText() != null
-                ? etScriptUrl.getText().toString().trim() : "";
-
-        if (url.isEmpty()) { showStatus("Please enter a URL", false); return; }
-        if (!url.startsWith("https://")) { showStatus("URL must start with https://", false); return; }
-
+        String url = enteredUrl();
+        if (!url.startsWith("https://script.google.com/")) {
+            showStatus("The address should start with https://script.google.com/", false);
+            return;
+        }
         showStatus("Connecting…", null);
         btnVerifySave.setEnabled(false);
-
-        SheetsApiClient.getService()
-                .fetchExpenses(url, prefs.getDeviceId())
-                .enqueue(new Callback<FetchResponse>() {
-                    @Override
-                    public void onResponse(Call<FetchResponse> call,
-                                           Response<FetchResponse> response) {
-                        btnVerifySave.setEnabled(true);
-                        if (response.isSuccessful() && response.body() != null
-                                && "ok".equals(response.body().getStatus())) {
-                            prefs.saveAppsScriptUrl(url);
-                            showStatus("✓ Connected successfully — URL saved", true);
-                        } else {
-                            showStatus("Connection failed (HTTP " + response.code()
-                                    + "). Check the URL and try again.", false);
-                        }
-                    }
-
-                    @Override
-                    public void onFailure(Call<FetchResponse> call, Throwable t) {
-                        btnVerifySave.setEnabled(true);
-                        showStatus("Network error: " + t.getMessage(), false);
-                    }
-                });
+        String key = prefs.getSheetKey(), userId = prefs.getDeviceId();
+        new Thread(() -> {
+            String error = null;
+            try { new SheetsRemote(url, key, userId).list(); }
+            catch (SheetsRemote.ScriptException e) { error = e.getMessage(); }
+            catch (IOException | RuntimeException e) {
+                error = "Couldn't connect. Check the address, your internet connection, and that access is set to Anyone.";
+            }
+            String result = error;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                btnVerifySave.setEnabled(true);
+                if (result != null) { showStatus(result, false); return; }
+                prefs.saveAppsScriptUrl(url);
+                prefs.saveSyncMode(UserPreferences.SYNC_CUSTOM);
+                showStatus("Connected. Copying your expenses now.", true);
+                ExpenseRepository.get(this).onSheetConnected();
+                refreshSyncRow();
+            });
+        }).start();
     }
 
-    private void saveAndExit() {
-        if (selectedMode == UserPreferences.SYNC_CUSTOM) {
-            String url = etScriptUrl.getText() != null
-                    ? etScriptUrl.getText().toString().trim() : "";
-            String saved = prefs.getAppsScriptUrl();
-            if (url.isEmpty() || !url.equals(saved)) {
-                Toast.makeText(this,
-                        "Please verify your URL first before saving",
-                        Toast.LENGTH_SHORT).show();
-                return;
-            }
+    private String enteredUrl() {
+        return etScriptUrl.getText() == null ? "" : etScriptUrl.getText().toString().trim();
+    }
+
+    /** Choosing "this phone" applies at once; a Sheet applies once it has been verified. */
+    private void select(int mode) {
+        applySelection(mode);
+        ExpenseRepository repo = ExpenseRepository.get(this);
+        boolean wasOn = repo.isSyncOn();
+        if (mode == UserPreferences.SYNC_LOCAL) prefs.saveSyncMode(mode);
+        else if (!prefs.getAppsScriptUrl().isEmpty()) {
+            prefs.saveSyncMode(mode);
+            if (!wasOn) repo.onSheetConnected();
         }
-        prefs.saveSyncMode(selectedMode);
-        Toast.makeText(this, "Settings saved", Toast.LENGTH_SHORT).show();
-        finish();
+        refreshSyncRow();
+    }
+
+    private void refreshSyncRow() {
+        findViewById(R.id.layoutSync).setVisibility(
+                ExpenseRepository.get(this).isSyncOn() ? View.VISIBLE : View.GONE);
+    }
+
+    private int getColorCompat(int id) {
+        return androidx.core.content.ContextCompat.getColor(this, id);
     }
 
     private void showStatus(String message, Boolean success) {
         tvConnectionStatus.setVisibility(View.VISIBLE);
         tvConnectionStatus.setText(message);
-        if (success == null)       tvConnectionStatus.setTextColor(0xFF888888);
-        else if (success)          tvConnectionStatus.setTextColor(0xFF2E7D32);
-        else                       tvConnectionStatus.setTextColor(0xFFBA1A1A);
+        if (success == null)       tvConnectionStatus.setTextColor(getColorCompat(R.color.text_secondary));
+        else if (success)          tvConnectionStatus.setTextColor(getColorCompat(R.color.ok));
+        else                       tvConnectionStatus.setTextColor(getColorCompat(R.color.danger));
     }
 
     // ── Setup guide dialog ─────────────────────────────────────────────────
@@ -329,122 +349,29 @@ public class SettingsActivity extends AppCompatActivity {
     private void showSetupGuide() {
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_setup_guide, null);
         TextView tvScript = dialogView.findViewById(R.id.tvScriptCode);
-        tvScript.setText(APPS_SCRIPT_V2);
+        String script = script();
+        tvScript.setText(script);
 
-        new AlertDialog.Builder(this)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("How to connect your Google Sheet")
                 .setView(dialogView)
                 .setPositiveButton("Copy script", (d, w) -> {
                     ClipboardManager cm =
                             (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                    cm.setPrimaryClip(ClipData.newPlainText("Apps Script", APPS_SCRIPT_V2));
+                    cm.setPrimaryClip(ClipData.newPlainText("Apps Script", script));
                     Toast.makeText(this, "Script copied to clipboard", Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("Close", null)
                 .show();
     }
 
-    // ── Apps Script V2 template ────────────────────────────────────────────
-
-    private static final String APPS_SCRIPT_V2 =
-        "/**\n" +
-        " * Budget Tracker – Google Apps Script Backend\n" +
-        " * Version 2\n" +
-        " *\n" +
-        " * SETUP STEPS:\n" +
-        " * 1. Create a new Google Sheet at sheets.google.com\n" +
-        " * 2. Click Extensions → Apps Script\n" +
-        " * 3. Delete all existing code and paste this entire script\n" +
-        " * 4. Click Save (Ctrl+S), then:\n" +
-        " *      Deploy → New deployment → Type: Web app\n" +
-        " *      Execute as: Me\n" +
-        " *      Who has access: Anyone\n" +
-        " *      Click Deploy → Authorise access\n" +
-        " * 5. Copy the web-app URL and paste it in Settings → Verify & Connect\n" +
-        " */\n\n" +
-        "var SHEET_NAME = \"Sheet1\"; // change if your tab is named differently\n\n" +
-        "var COL_USER_ID  = 0;\n" +
-        "var COL_ID       = 1;\n" +
-        "var COL_TITLE    = 2;\n" +
-        "var COL_AMOUNT   = 3;\n" +
-        "var COL_DATE     = 4;\n" +
-        "var COL_CATEGORY = 5;\n\n" +
-        "function doGet(e) {\n" +
-        "  try {\n" +
-        "    var sheet  = getSheet();\n" +
-        "    var data   = sheet.getDataRange().getValues();\n" +
-        "    var userId = e.parameter.userId;\n" +
-        "    var expenses = [];\n" +
-        "    for (var i = 1; i < data.length; i++) {\n" +
-        "      var row = data[i];\n" +
-        "      if (!row[COL_ID]) continue;\n" +
-        "      if (userId && String(row[COL_USER_ID]) !== String(userId)) continue;\n" +
-        "      expenses.push({\n" +
-        "        userId:   String(row[COL_USER_ID]),\n" +
-        "        id:       String(row[COL_ID]),\n" +
-        "        title:    String(row[COL_TITLE]),\n" +
-        "        amount:   Number(row[COL_AMOUNT]),\n" +
-        "        date:     String(row[COL_DATE]),\n" +
-        "        category: String(row[COL_CATEGORY])\n" +
-        "      });\n" +
-        "    }\n" +
-        "    return jsonResponse({ status: \"ok\", expenses: expenses });\n" +
-        "  } catch (err) {\n" +
-        "    return jsonResponse({ status: \"error\", message: err.message });\n" +
-        "  }\n" +
-        "}\n\n" +
-        "function doPost(e) {\n" +
-        "  try {\n" +
-        "    var payload = JSON.parse(e.postData.contents);\n" +
-        "    if (payload.action === \"add\")    return handleAdd(payload);\n" +
-        "    if (payload.action === \"delete\") return handleDelete(payload);\n" +
-        "    return jsonResponse({ status: \"error\", message: \"Unknown action\" });\n" +
-        "  } catch (err) {\n" +
-        "    return jsonResponse({ status: \"error\", message: err.message });\n" +
-        "  }\n" +
-        "}\n\n" +
-        "function handleAdd(payload) {\n" +
-        "  var sheet = getSheet();\n" +
-        "  var id    = payload.id;\n" +
-        "  if (findRowById(sheet, id) !== -1)\n" +
-        "    return jsonResponse({ status: \"ok\", message: \"Already exists\" });\n" +
-        "  sheet.appendRow([\n" +
-        "    payload.userId   || \"\",\n" +
-        "    payload.id,\n" +
-        "    payload.title,\n" +
-        "    payload.amount,\n" +
-        "    payload.date,\n" +
-        "    payload.category || \"Other\"\n" +
-        "  ]);\n" +
-        "  return jsonResponse({ status: \"ok\" });\n" +
-        "}\n\n" +
-        "function handleDelete(payload) {\n" +
-        "  var sheet = getSheet();\n" +
-        "  var row   = findRowById(sheet, payload.id);\n" +
-        "  if (row === -1) return jsonResponse({ status: \"ok\", message: \"Not found\" });\n" +
-        "  sheet.deleteRow(row);\n" +
-        "  return jsonResponse({ status: \"ok\" });\n" +
-        "}\n\n" +
-        "function getSheet() {\n" +
-        "  var ss    = SpreadsheetApp.getActiveSpreadsheet();\n" +
-        "  var sheet = ss.getSheetByName(SHEET_NAME);\n" +
-        "  if (!sheet) {\n" +
-        "    sheet = ss.insertSheet(SHEET_NAME);\n" +
-        "    sheet.appendRow([\"userId\",\"id\",\"title\",\"amount\",\"date\",\"category\"]);\n" +
-        "    sheet.setFrozenRows(1);\n" +
-        "  }\n" +
-        "  return sheet;\n" +
-        "}\n\n" +
-        "function findRowById(sheet, id) {\n" +
-        "  var data = sheet.getDataRange().getValues();\n" +
-        "  for (var i = 1; i < data.length; i++) {\n" +
-        "    if (String(data[i][COL_ID]) === String(id)) return i + 1;\n" +
-        "  }\n" +
-        "  return -1;\n" +
-        "}\n\n" +
-        "function jsonResponse(obj) {\n" +
-        "  return ContentService\n" +
-        "    .createTextOutput(JSON.stringify(obj))\n" +
-        "    .setMimeType(ContentService.MimeType.JSON);\n" +
-        "}";
+    /** The bundled script with this phone's private access key filled in. */
+    private String script() {
+        StringBuilder out = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(
+                getResources().openRawResource(R.raw.apps_script), StandardCharsets.UTF_8))) {
+            for (String line; (line = r.readLine()) != null; ) out.append(line).append('\n');
+        } catch (IOException e) { throw new IllegalStateException(e); }
+        return out.toString().replace("__ACCESS_KEY__", prefs.getSheetKey());
+    }
 }

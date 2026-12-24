@@ -14,6 +14,11 @@ public class SheetExpense {
     @SerializedName("baseCurrencyCode") private String baseCurrencyCode;
     @SerializedName("originalAmount")   private double originalAmount;
 
+    @SerializedName("notes")            private String notes;
+    @SerializedName("entryRate")        private double entryRate;
+
+    public String getNotes()            { return notes != null ? notes : ""; }
+    public double getEntryRate()        { return entryRate; }
     public String getId()               { return id; }
     public String getUserId()           { return userId; }
     public String getTitle()            { return title; }

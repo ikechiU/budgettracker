@@ -30,6 +30,15 @@ public interface BudgetDao {
     @Query("SELECT * FROM category_budgets WHERE userId = :userId AND monthYear = :monthYear")
     LiveData<List<CategoryBudget>> getCategoryBudgets(String userId, String monthYear);
 
+    @Query("SELECT * FROM category_budgets WHERE userId = :userId AND monthYear = :monthYear")
+    List<CategoryBudget> getCategoryBudgetsSync(String userId, String monthYear);
+
     @Query("DELETE FROM category_budgets WHERE userId = :userId AND monthYear = :monthYear")
     void deleteCategoryBudgetsForMonth(String userId, String monthYear);
+
+    @Query("UPDATE monthly_budgets SET totalBudget = totalBudget * :factor")
+    void scaleMonthlyBudgets(double factor);
+
+    @Query("UPDATE category_budgets SET budgetAmount = budgetAmount * :factor")
+    void scaleCategoryBudgets(double factor);
 }

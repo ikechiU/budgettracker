@@ -1,0 +1,287 @@
+package com.iykeafrica.budgettracker.ui;
+
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.EditText;
+import android.widget.GridLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.datepicker.MaterialDatePicker;
+import com.google.android.material.snackbar.Snackbar;
+import com.iykeafrica.budgettracker.R;
+import com.iykeafrica.budgettracker.data.local.Expense;
+import com.iykeafrica.budgettracker.data.repository.ExpenseRepository;
+import com.iykeafrica.budgettracker.util.CurrencyConfig;
+import com.iykeafrica.budgettracker.util.Dates;
+import com.iykeafrica.budgettracker.util.ExchangeRateCache;
+import com.iykeafrica.budgettracker.util.Money;
+import com.iykeafrica.budgettracker.util.UserPreferences;
+
+import java.util.Calendar;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.TimeZone;
+import java.util.UUID;
+
+/** Adds an expense, or edits the one whose id is in {@link #EXTRA_ID}. */
+public class ExpenseEditorActivity extends AppCompatActivity {
+
+    static final String EXTRA_ID      = "id";       // in: expense to edit
+    static final String EXTRA_MONTH   = "month";    // out: month the saved expense is in
+    static final String EXTRA_DELETED = "deleted";  // out: delete was tapped for this id
+
+    private ExpenseRepository repo;
+    private String main, currency, category, date;
+    private String expenseId;
+    private Expense existing;
+    private Map<String, Double> rates;
+    private final LinkedHashSet<String> currencies = new LinkedHashSet<>();
+
+    private EditText etAmount, etTitle, etNotes;
+    private TextView tvSymbol, tvConverted;
+    private LinearLayout pills, dates;
+    private GridLayout grid;
+    private boolean largeText;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        setContentView(R.layout.activity_expense_editor);
+        Screens.edgeToEdge(this, findViewById(R.id.hero), findViewById(R.id.root));
+
+        repo = ExpenseRepository.get(this);
+        UserPreferences prefs = new UserPreferences(this);
+        main = prefs.getCurrencyCode();
+        currencies.add(main);
+        currencies.addAll(prefs.getWatchCurrencies());
+
+        etAmount = findViewById(R.id.etAmount);
+        etTitle = findViewById(R.id.etTitle);
+        etNotes = findViewById(R.id.etNotes);
+        tvSymbol = findViewById(R.id.tvSymbol);
+        tvConverted = findViewById(R.id.tvConverted);
+        pills = findViewById(R.id.currencies);
+        dates = findViewById(R.id.dates);
+        grid = findViewById(R.id.categories);
+
+        largeText = getResources().getConfiguration().fontScale >= 1.3f;
+        if (largeText) {   // room for whole words
+            grid.setColumnCount(2);
+            dates.setOrientation(LinearLayout.VERTICAL);
+        }
+
+        currency = main;
+        category = Categories.FOOD.key;
+        date = Dates.today();
+        if (state != null) {
+            currency = state.getString("currency", currency);
+            category = state.getString("category", category);
+            date = state.getString("date", date);
+            currencies.add(currency);
+        }
+        expenseId = getIntent().getStringExtra(EXTRA_ID);
+        View save = findViewById(R.id.btnSave);
+        if (expenseId != null) {
+            ((TextView) findViewById(R.id.tvEditorTitle)).setText(R.string.edit_expense);
+            ((MaterialButton) save).setText(R.string.save_changes);
+            save.setEnabled(false);
+            repo.loadExpense(expenseId, e -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (e == null) { finish(); return; }
+                existing = e;
+                save.setEnabled(true);
+                View delete = findViewById(R.id.btnDelete);
+                delete.setVisibility(View.VISIBLE);
+                delete.setOnClickListener(v -> {
+                    setResult(RESULT_OK, new Intent().putExtra(EXTRA_DELETED, e.getId()));
+                    finish();
+                });
+                if (state == null) fill(e);
+                render();
+            });
+        } else if (state == null) {
+            etAmount.requestFocus();
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+
+        etAmount.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { renderConversion(); }
+            @Override public void afterTextChanged(Editable s) { }
+        });
+        findViewById(R.id.btnClose).setOnClickListener(v -> finish());
+        save.setOnClickListener(v -> save());
+        // Restores the listener if the picker was open while the screen rotated.
+        MaterialDatePicker<?> open = (MaterialDatePicker<?>) getSupportFragmentManager().findFragmentByTag("date");
+        if (open != null) listen(open);
+
+        ExchangeRateCache.fetchIfStale(this, r -> {
+            if (isDestroyed()) return;
+            rates = r;
+            renderConversion();
+        });
+        render();
+    }
+
+    @Override protected void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString("currency", currency);
+        out.putString("category", category);
+        out.putString("date", date);
+    }
+
+    private void fill(Expense e) {
+        currency = Money.enteredCurrency(e, main);
+        currencies.add(currency);
+        category = e.getCategory();
+        date = e.getDate();
+        etAmount.setText(Money.plain(Money.enteredAmount(e)));
+        etTitle.setText(e.getTitle());
+        etNotes.setText(e.getNotes());
+    }
+
+    // ── Rendering ──────────────────────────────────────────────────────────
+
+    private void render() {
+        pills.removeAllViews();
+        for (String code : currencies) {
+            pill(code.equals(currency), CurrencyConfig.symbol(code, main).trim() + " " + code,
+                    () -> { currency = code; render(); });
+        }
+        pill(false, "Other…", () -> new CurrencyPickerDialog(this, false, (code, s, n) -> {
+            currencies.add(code);
+            currency = code;
+            render();
+        }).show());
+
+        grid.removeAllViews();
+        for (Categories c : Categories.values()) {
+            MaterialButton b = (MaterialButton) getLayoutInflater().inflate(R.layout.item_category_button, grid, false);
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams(
+                    GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f));
+            lp.width = 0;
+            int m = ExpenseAdapter.px(this, 4);
+            lp.setMargins(m, m, m, m);
+            b.setText(c.label);
+            b.setIconResource(c.icon);
+            boolean on = c.key.equals(category);
+            paint(b, on, on ? c.color : R.color.soft, on ? R.color.on_category : R.color.text_primary);
+            b.setOnClickListener(v -> { category = c.key; render(); });
+            grid.addView(b, lp);
+        }
+
+        dates.removeAllViews();
+        String today = Dates.today(), yesterday = Dates.yesterday();
+        boolean other = !date.equals(today) && !date.equals(yesterday);
+        dateButton(date.equals(today), getString(R.string.today), () -> { date = Dates.today(); render(); });
+        dateButton(date.equals(yesterday), getString(R.string.yesterday), () -> { date = Dates.yesterday(); render(); });
+        dateButton(other, other ? Dates.friendly(date) : getString(R.string.pick_date), this::pickDate);
+
+        tvSymbol.setText(CurrencyConfig.symbol(currency, main));
+        renderConversion();
+    }
+
+    private void pill(boolean on, String label, Runnable tap) {
+        MaterialButton b = (MaterialButton) getLayoutInflater().inflate(R.layout.item_pill, pills, false);
+        b.setText(label);
+        paint(b, on, on ? R.color.accent : R.color.hero_soft, on ? R.color.on_accent : R.color.white);
+        ((LinearLayout.LayoutParams) b.getLayoutParams()).setMargins(
+                ExpenseAdapter.px(this, 4), 0, ExpenseAdapter.px(this, 4), 0);
+        b.setOnClickListener(v -> tap.run());
+        pills.addView(b);
+    }
+
+    private void dateButton(boolean on, String label, Runnable tap) {
+        MaterialButton b = (MaterialButton) getLayoutInflater().inflate(R.layout.item_pill, dates, false);
+        b.setText(label);
+        b.setCornerRadius(ExpenseAdapter.px(this, 13));
+        b.setPadding(0, 0, 0, 0);
+        paint(b, on, on ? R.color.blue_500 : R.color.soft, on ? R.color.on_action : R.color.text_primary);
+        LinearLayout.LayoutParams lp = largeText
+                ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                : new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+        int m = ExpenseAdapter.px(this, 4);
+        lp.setMargins(m, m, m, m);
+        b.setOnClickListener(v -> tap.run());
+        dates.addView(b, lp);
+    }
+
+    private void paint(MaterialButton b, boolean selected, int bg, int fg) {
+        ColorStateList text = ColorStateList.valueOf(ContextCompat.getColor(this, fg));
+        b.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(this, bg)));
+        b.setTextColor(text);
+        b.setIconTint(text);
+        ViewCompat.setStateDescription(b, selected ? "Selected" : "Not selected");
+    }
+
+    private void renderConversion() {
+        double n = Math.max(0, Money.parse(etAmount.getText().toString()));
+        if (currency.equals(main)) { tvConverted.setText("Your main currency"); return; }
+        Money.Stored s = Money.resolve(n, currency, main, rates, existing);
+        if (s == null) { tvConverted.setText("No exchange rate yet. Connect to the internet to add this."); return; }
+        boolean kept = existing != null && existing.getOriginalAmount() > 0
+                && currency.equals(existing.getBaseCurrencyCode());
+        tvConverted.setText("About " + Money.format(CurrencyConfig.symbol(main, main), s.amount)
+                + (kept ? " at the original rate" : " at the latest rate"));
+    }
+
+    // ── Actions ────────────────────────────────────────────────────────────
+
+    private void pickDate() {
+        Calendar utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        utc.clear();
+        try {
+            utc.set(Integer.parseInt(date.substring(0, 4)), Integer.parseInt(date.substring(5, 7)) - 1,
+                    Integer.parseInt(date.substring(8, 10)));
+        } catch (RuntimeException e) { utc.setTimeInMillis(MaterialDatePicker.todayInUtcMilliseconds()); }
+        MaterialDatePicker<Long> p = MaterialDatePicker.Builder.datePicker()
+                .setTitleText(R.string.pick_date).setSelection(utc.getTimeInMillis()).build();
+        listen(p);
+        p.show(getSupportFragmentManager(), "date");
+    }
+
+    private void listen(MaterialDatePicker<?> p) {
+        p.addOnPositiveButtonClickListener(ms -> {
+            Calendar c = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+            c.setTimeInMillis((Long) ms);
+            date = Dates.iso(c);
+            render();
+        });
+    }
+
+    private void save() {
+        double n = Money.parse(etAmount.getText().toString());
+        String title = etTitle.getText().toString().trim();
+        if (n <= 0) { complain("Enter an amount above zero", etAmount); return; }
+        if (title.isEmpty()) { complain("Say what the expense was for", etTitle); return; }
+        Money.Stored money = Money.resolve(n, currency, main, rates, existing);
+        if (money == null) {
+            complain("There's no exchange rate for " + currency + " yet. Connect to the internet and try again.", null);
+            return;
+        }
+        Expense e = new Expense(existing != null ? existing.getId() : UUID.randomUUID().toString(),
+                "", title, 0, date, category, etNotes.getText().toString().trim(), false);
+        money.applyTo(e);
+        repo.save(e);
+        setResult(RESULT_OK, new Intent().putExtra(EXTRA_MONTH, date.substring(0, 7)));
+        finish();
+    }
+
+    private void complain(String message, View focus) {
+        if (focus != null) focus.requestFocus();
+        Screens.style(Snackbar.make(findViewById(R.id.root), message, Snackbar.LENGTH_LONG))
+                .setAnchorView(R.id.btnSave).show();
+    }
+}
