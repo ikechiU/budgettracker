@@ -19,14 +19,18 @@ import androidx.core.view.ViewCompat;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.datepicker.MaterialDatePicker;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.snackbar.Snackbar;
 import com.iykeafrica.budgettracker.R;
 import com.iykeafrica.budgettracker.data.local.Expense;
+import com.iykeafrica.budgettracker.data.local.RepeatingExpense;
 import com.iykeafrica.budgettracker.data.repository.ExpenseRepository;
 import com.iykeafrica.budgettracker.util.CurrencyConfig;
 import com.iykeafrica.budgettracker.util.Dates;
 import com.iykeafrica.budgettracker.util.ExchangeRateCache;
 import com.iykeafrica.budgettracker.util.Money;
+import com.iykeafrica.budgettracker.util.Schedule;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 
 import java.util.Calendar;
@@ -46,6 +50,8 @@ public class ExpenseEditorActivity extends AppCompatActivity {
     private String main, currency, category, date;
     private String expenseId;
     private Expense existing;
+    private RepeatingExpense repeat;   // null when this expense doesn't repeat
+    private MaterialSwitch swRepeat;
     private Map<String, Double> rates;
     private final LinkedHashSet<String> currencies = new LinkedHashSet<>();
 
@@ -74,6 +80,8 @@ public class ExpenseEditorActivity extends AppCompatActivity {
         pills = findViewById(R.id.currencies);
         dates = findViewById(R.id.dates);
         grid = findViewById(R.id.categories);
+        swRepeat = findViewById(R.id.swRepeat);
+        swRepeat.setOnCheckedChangeListener((b, on) -> renderRepeat());
 
         largeText = getResources().getConfiguration().fontScale >= 1.3f;
         if (largeText) {   // room for whole words
@@ -96,6 +104,11 @@ public class ExpenseEditorActivity extends AppCompatActivity {
             ((TextView) findViewById(R.id.tvEditorTitle)).setText(R.string.edit_expense);
             ((MaterialButton) save).setText(R.string.save_changes);
             save.setEnabled(false);
+            // Asked for first, so it's known by the time the expense arrives and Save is enabled.
+            repo.loadRepeat(expenseId, r -> {
+                repeat = r;
+                if (state == null) swRepeat.setChecked(r != null);
+            });
             repo.loadExpense(expenseId, e -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (e == null) { finish(); return; }
@@ -191,6 +204,7 @@ public class ExpenseEditorActivity extends AppCompatActivity {
 
         tvSymbol.setText(CurrencyConfig.symbol(currency, main));
         renderConversion();
+        renderRepeat();
     }
 
     private void pill(boolean on, String label, Runnable tap) {
@@ -237,6 +251,24 @@ public class ExpenseEditorActivity extends AppCompatActivity {
                 + (kept ? " at the original rate" : " at the latest rate"));
     }
 
+    private void renderRepeat() {
+        TextView next = findViewById(R.id.tvRepeat);
+        next.setVisibility(swRepeat.isChecked() ? View.VISIBLE : View.GONE);
+        if (swRepeat.isChecked()) next.setText("Next one: " + Dates.friendly(nextRepeat()));
+    }
+
+    private boolean dateChanged() { return existing == null || !date.equals(existing.getDate()); }
+
+    /** Keeps the current schedule unless the date was changed (a 31st stays a 31st after February). */
+    private int repeatDay() {
+        return repeat != null && !dateChanged() ? repeat.dayOfMonth : Integer.parseInt(date.substring(8, 10));
+    }
+
+    private String nextRepeat() {
+        return repeat != null && !dateChanged() ? repeat.nextDate
+                : Schedule.firstRepeat(date, Dates.today(), repeatDay());
+    }
+
     // ── Actions ────────────────────────────────────────────────────────────
 
     private void pickDate() {
@@ -274,6 +306,32 @@ public class ExpenseEditorActivity extends AppCompatActivity {
         Expense e = new Expense(existing != null ? existing.getId() : UUID.randomUUID().toString(),
                 "", title, 0, date, category, etNotes.getText().toString().trim(), false);
         money.applyTo(e);
+        if (!swRepeat.isChecked()) {
+            if (repeat != null) repo.stopRepeat(repeat.id);
+            finishSaving(e);
+            return;
+        }
+        RepeatingExpense r = new RepeatingExpense(RepeatingExpense.idFor(e.getId()), title, n, currency,
+                category, e.getNotes(), repeatDay(), nextRepeat());
+        boolean differs = repeat != null && (dateChanged() || Math.abs(r.amount - repeat.amount) > 0.000001
+                || !r.title.equals(repeat.title) || !r.currency.equals(repeat.currency)
+                || !r.category.equals(repeat.category) || !r.notes.equals(repeat.notes));
+        if (repeat == null) {
+            repo.saveRepeat(r);
+            finishSaving(e);
+        } else if (!differs) {
+            finishSaving(e);
+        } else {
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle("Change future ones too?")
+                    .setMessage(repeat.title + " repeats every month. Expenses already added won't change.")
+                    .setNegativeButton("Only this one", (d, w) -> finishSaving(e))
+                    .setPositiveButton("This and future", (d, w) -> { repo.saveRepeat(r); finishSaving(e); })
+                    .show();
+        }
+    }
+
+    private void finishSaving(Expense e) {
         repo.save(e);
         setResult(RESULT_OK, new Intent().putExtra(EXTRA_MONTH, date.substring(0, 7)));
         finish();

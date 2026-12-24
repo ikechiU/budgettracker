@@ -24,13 +24,17 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 import com.iykeafrica.budgettracker.R;
 import com.iykeafrica.budgettracker.data.local.Expense;
+import com.iykeafrica.budgettracker.data.local.MonthlyBudget;
+import com.iykeafrica.budgettracker.data.local.RepeatingExpense;
 import com.iykeafrica.budgettracker.util.CurrencyConfig;
 import com.iykeafrica.budgettracker.util.Dates;
 import com.iykeafrica.budgettracker.util.Money;
+import com.iykeafrica.budgettracker.util.Schedule;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 import com.iykeafrica.budgettracker.viewmodel.BudgetSummary;
 import com.iykeafrica.budgettracker.viewmodel.BudgetViewModel;
@@ -57,6 +61,7 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
     private String          mainCode;
     private boolean         alertAfterSave;
     private final Set<String> collapsed = new HashSet<>();
+    private final Set<String> repeating = new HashSet<>();
 
     private final ActivityResultLauncher<Intent> editor = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), r -> {
@@ -122,6 +127,14 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
             }
         });
 
+        viewModel.getPreviousBudget().observe(this, b -> renderReuse());
+        viewModel.getLiveRates().observe(this, r -> addDueRepeats());
+        viewModel.repository.getRepeating().observe(this, all -> {
+            repeating.clear();
+            for (RepeatingExpense r : all) repeating.add(r.id);
+            adapter.notifyDataSetChanged();
+        });
+
         if (!prefs.isSetupDone()) chooseMainCurrency();
         else if (prefs.takeSharedSheetNotice()) {
             Snackbar b = message("Your expenses now stay on this phone. To keep a copy online, connect your own Google Sheet.");
@@ -166,6 +179,45 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
             spent.setText(viewModel.getMonth().getValue() == null
                     ? "Across every month" : "Tap Budget to set a limit for this month");
         }
+        renderReuse();
+    }
+
+    /** Offers an earlier month's budget when this month has none. */
+    private void renderReuse() {
+        MonthlyBudget b = viewModel.getPreviousBudget().getValue();
+        BudgetSummary s = viewModel.getSummary().getValue();
+        String month = viewModel.getMonth().getValue();
+        boolean offer = b != null && s != null && !s.hasBudget() && month != null;
+        MaterialButton reuse = findViewById(R.id.btnReuseBudget);
+        reuse.setVisibility(offer ? View.VISIBLE : View.GONE);
+        if (!offer) return;
+        ((TextView) findViewById(R.id.tvSpent)).setText("No budget for this month yet");
+        reuse.setText("Use " + Dates.monthLabel(b.getMonthYear()) + "’s " + money(b.getTotalBudget()) + " budget");
+        reuse.setOnClickListener(v -> {
+            viewModel.repository.copyBudget(b.getMonthYear(), month);
+            message("Budget and category limits copied").show();
+        });
+    }
+
+    // ── Repeating expenses and backup reminder ─────────────────────────────
+
+    private void addDueRepeats() {
+        if (!prefs.isSetupDone()) return;
+        viewModel.repository.addDueRepeats(viewModel.getRates(), n -> {
+            if (!isDestroyed()) message(n == 1 ? "1 repeating expense added" : n + " repeating expenses added").show();
+        });
+    }
+
+    @Override public boolean repeats(Expense e) { return repeating.contains(RepeatingExpense.idFor(e.getId())); }
+
+    @Override public void onBackup() {
+        startActivity(new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_BACKUP, true));
+    }
+
+    @Override public void onBackupLater() {
+        prefs.snoozeBackupReminder(Schedule.inAWeek(System.currentTimeMillis()));
+        rebuild(false);
+        message("We'll remind you in a week").show();
     }
 
     private String money(double v) { return Money.format(CurrencyConfig.symbol(mainCode, mainCode), v); }
@@ -207,6 +259,11 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
             }
         } else if (!all.isEmpty()) {
             boolean searching = !query.isEmpty();
+            if (searchBar.getVisibility() != View.VISIBLE && prefs.isBackupDue(System.currentTimeMillis())) {
+                long last = prefs.getLastBackup();
+                rows.add(new ExpenseAdapter.BackupReminder(last == 0 ? "You haven't saved a backup yet. It protects your expenses if you lose this phone."
+                        : "Your last backup was on " + Dates.friendly(Dates.of(last)) + "."));
+            }
             if (!searching) rows.add(new ExpenseAdapter.Breakdown(slices(s), s.totalSpent, false));
             if (searchBar.getVisibility() != View.VISIBLE) rows.add(new ExpenseAdapter.ListHeader());
             String month = null;
@@ -257,7 +314,7 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
 
     @Override public void onDelete(Expense e) {
         viewModel.repository.delete(e);
-        message(e.getTitle() + " deleted").setDuration(6000)
+        message(e.getTitle() + (repeats(e) ? " deleted. It still repeats every month; stop it in Settings." : " deleted")).setDuration(6000)
                 .setAction("Undo", v -> viewModel.repository.undoDelete(e)).show();
     }
 
@@ -373,6 +430,8 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
     @Override protected void onResume() {
         super.onResume();
         showMainCurrency();
+        addDueRepeats();
+        rebuild(false);   // the backup card may have become due, or been dealt with
     }
 
     private void pickMonth() {

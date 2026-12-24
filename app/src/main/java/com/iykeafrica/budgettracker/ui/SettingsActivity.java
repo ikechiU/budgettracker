@@ -29,9 +29,11 @@ import androidx.appcompat.widget.Toolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
 import com.iykeafrica.budgettracker.R;
+import com.iykeafrica.budgettracker.data.local.RepeatingExpense;
 import com.iykeafrica.budgettracker.data.remote.SheetsRemote;
 import com.iykeafrica.budgettracker.data.repository.ExpenseRepository;
 import com.iykeafrica.budgettracker.util.Backup;
@@ -53,6 +55,8 @@ import java.util.List;
 
 
 public class SettingsActivity extends AppCompatActivity {
+
+    static final String EXTRA_BACKUP = "backup";   // opens the save-backup screen straight away
 
     private java.util.Map<String, Double> rates;
     private UserPreferences prefs;
@@ -83,6 +87,9 @@ public class SettingsActivity extends AppCompatActivity {
         bindViews();
         applySelection(selectedMode);
         refreshWatchedCurrencies();
+        showRepeating();
+        if (savedInstanceState == null && getIntent().getBooleanExtra(EXTRA_BACKUP, false))
+            findViewById(R.id.btnBackup).performClick();
     }
 
     private void setupToolbar() {
@@ -153,6 +160,10 @@ public class SettingsActivity extends AppCompatActivity {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.exchangerate-api.com"))); }
             catch (ActivityNotFoundException e) { say("This phone has no web browser"); }
         });
+        MaterialSwitch remind = findViewById(R.id.swRemind);
+        remind.setChecked(prefs.isBackupReminderOn());
+        remind.setOnCheckedChangeListener((b, on) -> prefs.setBackupReminderOn(on));
+        showLastBackup();
         findViewById(R.id.btnBackup).setOnClickListener(v -> pick(saveBackup, "budget-backup-" + Dates.today() + ".json"));
         findViewById(R.id.btnExport).setOnClickListener(v -> pick(saveSheet, "expenses-" + Dates.today() + ".csv"));
         findViewById(R.id.btnRestore).setOnClickListener(v -> pick(openBackup, new String[]{"*/*"}));
@@ -268,8 +279,44 @@ public class SettingsActivity extends AppCompatActivity {
                 if (out == null) throw new IOException("No stream");
                 out.write(text.getBytes(StandardCharsets.UTF_8));
             }
-        }, n -> say(n < 0 ? "The file couldn't be saved. Try another folder."
-                : (spreadsheet ? "Exported " : "Backed up ") + count(n)));
+        }, n -> {
+            say(n < 0 ? "The file couldn't be saved. Try another folder."
+                    : (spreadsheet ? "Exported " : "Backed up ") + count(n));
+            showLastBackup();
+        });
+    }
+
+    private void showLastBackup() {
+        long last = prefs.getLastBackup();
+        ((TextView) findViewById(R.id.tvLastBackup)).setText(last == 0 ? "No backup saved yet"
+                : "Last backup: " + Dates.friendly(Dates.of(last)));
+    }
+
+    // ── Repeating expenses ─────────────────────────────────────────────────
+
+    private void showRepeating() {
+        ExpenseRepository repo = ExpenseRepository.get(this);
+        LinearLayout list = findViewById(R.id.listRepeating);
+        repo.getRepeating().observe(this, all -> {
+            findViewById(R.id.layoutRepeating).setVisibility(all.isEmpty() ? View.GONE : View.VISIBLE);
+            list.removeAllViews();
+            for (RepeatingExpense r : all) {
+                View row = getLayoutInflater().inflate(R.layout.item_repeating, list, false);
+                ((TextView) row.findViewById(R.id.tvRepeatTitle)).setText(r.title);
+                ((TextView) row.findViewById(R.id.tvRepeatSub)).setText(
+                        Money.format(CurrencyConfig.symbol(r.currency, prefs.getCurrencyCode()), r.amount)
+                                + " · Next: " + Dates.friendly(r.nextDate));
+                View stop = row.findViewById(R.id.btnStopRepeat);
+                stop.setContentDescription("Stop repeating " + r.title);
+                stop.setOnClickListener(v -> new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                        .setTitle("Stop repeating " + r.title + "?")
+                        .setMessage("No more will be added. Expenses you already have stay.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton(R.string.stop, (d, w) -> repo.stopRepeat(r.id))
+                        .show());
+                list.addView(row);
+            }
+        });
     }
 
     private void readBackup(Uri uri) {

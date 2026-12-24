@@ -28,6 +28,7 @@ public class MigrationTest {
                 + "date TEXT, category TEXT, isSynced INTEGER NOT NULL, "
                 + (version >= 3 ? "notes TEXT NOT NULL DEFAULT '', " : "")
                 + (version >= 7 ? "baseCurrencyCode TEXT DEFAULT '', entryRate REAL NOT NULL DEFAULT 1, " : "")
+                + (version >= 8 ? "originalAmount REAL NOT NULL DEFAULT 0, " : "")
                 + "PRIMARY KEY(id))");
         if (version >= 3) {
             db.execSQL("CREATE TABLE monthly_budgets (id TEXT NOT NULL PRIMARY KEY, userId TEXT, monthYear TEXT, totalBudget REAL NOT NULL)");
@@ -43,7 +44,7 @@ public class MigrationTest {
     }
 
     @Test public void everyOldVersionUpgradesAndKeepsItsExpenses() {
-        for (int v = 2; v <= 7; v++) {
+        for (int v = 2; v <= 8; v++) {
             BudgetDatabase db = upgradeFrom(v);
             try {
                 Expense iso = db.expenseDao().getById("iso");
@@ -52,6 +53,9 @@ public class MigrationTest {
                 assertEquals("2026-05-27", iso.getDate());
                 assertEquals("", iso.getNotes());
                 if (v <= 4) assertEquals("from " + v, "2026-05-28", db.expenseDao().getById("js").getDate());
+                db.repeatingDao().upsert(new RepeatingExpense("r", "Rent", 1200, "CAD", "c", "", 31, "2027-01-31"));
+                assertEquals(1, db.repeatingDao().getDue("2027-01-31").size());
+                assertEquals(0, db.repeatingDao().getDue("2027-01-30").size());
             } finally { db.close(); }
         }
     }

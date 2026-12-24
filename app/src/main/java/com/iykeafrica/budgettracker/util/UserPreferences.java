@@ -37,6 +37,10 @@ public class UserPreferences {
 
     private static final String KEY_PENDING_DELETES  = "pending_delete_ids";
     private static final String KEY_SHEET_KEY        = "sheet_access_key";
+    private static final String KEY_REMIND_BACKUP    = "backup_reminder_on";
+    private static final String KEY_REMIND_FROM      = "backup_reminder_from";
+    private static final String KEY_REMIND_AFTER     = "backup_reminder_after";
+    private static final String KEY_LAST_BACKUP      = "last_backup";
     private static final String KEY_SYNC_NOTICE      = "shared_sheet_notice";
 
     private static final CurrencyConfig.Currency DEFAULT = CurrencyConfig.getAll().get(0);
@@ -130,6 +134,22 @@ public class UserPreferences {
         boolean show = prefs.getBoolean(KEY_SYNC_NOTICE, false);
         if (show) prefs.edit().remove(KEY_SYNC_NOTICE).apply();
         return show;
+    }
+
+    // ── Backup reminder ────────────────────────────────────────────────────
+
+    public boolean isBackupReminderOn()          { return prefs.getBoolean(KEY_REMIND_BACKUP, true); }
+    public void setBackupReminderOn(boolean on)  { prefs.edit().putBoolean(KEY_REMIND_BACKUP, on).apply(); }
+    /** 0 if there hasn't been one. */
+    public long getLastBackup()                  { return prefs.getLong(KEY_LAST_BACKUP, 0); }
+    public void setLastBackup(long time)         { prefs.edit().putLong(KEY_LAST_BACKUP, time).apply(); }
+    public void snoozeBackupReminder(long until) { prefs.edit().putLong(KEY_REMIND_AFTER, until).apply(); }
+
+    public boolean isBackupDue(long now) {
+        if (!isBackupReminderOn()) return false;
+        long first = prefs.getLong(KEY_REMIND_FROM, 0);
+        if (first == 0) prefs.edit().putLong(KEY_REMIND_FROM, first = now).apply();
+        return Schedule.backupDue(now, first, getLastBackup(), prefs.getLong(KEY_REMIND_AFTER, 0));
     }
 
     /** Secret shared only with the user's own Apps Script. */

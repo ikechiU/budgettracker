@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy – Budget Tracker</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 16px;
+            line-height: 1.7;
+            color: #333;
+            background: #f9f9f9;
+        }
+        .container {
+            max-width: 780px;
+            margin: 40px auto;
+            background: #fff;
+            padding: 48px;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+        }
+        h1 {
+            font-size: 28px;
+            line-height: 1.3;
+            color: #123D7A;
+            margin-bottom: 6px;
+        }
+        .subtitle {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 36px;
+        }
+        h2 {
+            font-size: 18px;
+            color: #123D7A;
+            margin-top: 32px;
+            margin-bottom: 10px;
+        }
+        p { margin-bottom: 14px; }
+        ul { margin: 10px 0 14px 24px; }
+        ul li { margin-bottom: 6px; }
+        a { color: #1B5FAA; }
+        .highlight {
+            background: #f0f6ff;
+            border: 1px solid #cce0f5;
+            border-radius: 6px;
+            padding: 16px 20px;
+            margin: 20px 0;
+            font-size: 15px;
+        }
+        footer {
+            margin-top: 48px;
+            font-size: 13px;
+            color: #666;
+            text-align: center;
+        }
+        @media (max-width: 600px) {
+            .container { margin: 0; padding: 28px 20px; border-radius: 0; box-shadow: none; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <h1>Privacy Policy</h1>
+    <p class="subtitle">Budget Tracker &nbsp;|&nbsp; Last updated: December 24, 2026</p>
+
+    <div class="highlight">
+        <strong>Short version:</strong> Your expenses are stored on your phone. We don't
+        receive, share or sell them. They leave your phone only if you save or export a file,
+        connect your own Google Sheet, or have Android's own backup turned on.
+    </div>
+
+    <h2>1. Who We Are</h2>
+    <p>
+        Budget Tracker is an independent Android application developed by
+        <strong>Ikechi Ucheagwu</strong>. If you have any questions about this
+        policy, you can contact us at:
+        <a href="mailto:hello@ikech.dev">hello@ikech.dev</a>
+    </p>
+    <p>This policy applies to Budget Tracker version 1.3 and later.</p>
+
+    <h2>2. What the App Stores</h2>
+    <p>
+        The app does not require you to create an account or sign in. It stores
+        the following on your phone, in the app's private storage:
+    </p>
+    <ul>
+        <li>Expenses: title, amount, currency, date, category and any notes you add</li>
+        <li>Budgets: your monthly total and category limits</li>
+        <li>Expenses you set to repeat</li>
+        <li>Settings, such as your currencies and light or dark mode</li>
+        <li>If you connect a Google Sheet: its script address and access key</li>
+        <li>
+            A random ID created by the app. It is not your phone's hardware or advertising ID.
+            It marks which entries are yours, and is sent only to your own Google Sheet if you
+            connect one.
+        </li>
+    </ul>
+    <p>We cannot see any of this information.</p>
+
+    <h2>3. Google Sheets Sync (Optional)</h2>
+    <p>
+        Sync is off unless you set it up. If you turn it on:
+    </p>
+    <ul>
+        <li>
+            Your expenses, the random ID and your access key are sent over an encrypted
+            connection to a Google Apps Script that you deploy in your own Google account.
+        </li>
+        <li>
+            The script saves your expenses in <strong>your own</strong> Google Sheet.
+            We have no access to it, and nothing passes through a server of ours.
+        </li>
+        <li>
+            The script's address and access key let someone read and change the synced expenses,
+            so keep them private.
+        </li>
+    </ul>
+    <p>
+        Google handles this data under
+        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's Privacy Policy</a>.
+    </p>
+
+    <h2>4. Exchange Rates</h2>
+    <p>
+        To convert currencies, the app downloads a general list of exchange rates from
+        <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Exchange Rate API</a>
+        (open.er-api.com). The request does not include your expenses, budgets, chosen
+        currencies or the random ID. As with any internet request, the service can see your
+        IP address and basic technical details about the connection. It handles these under its
+        own terms and privacy policy.
+    </p>
+
+    <h2>5. Backup and Export Files</h2>
+    <p>
+        You can save a backup file or export a spreadsheet. You choose where it is saved,
+        such as your phone or Google Drive. These files are not encrypted by the app, so anyone
+        who can open one can read your expenses. A backup file does not contain your
+        Google Sheet access key.
+    </p>
+
+    <h2>6. Android Backup</h2>
+    <p>
+        If backup is turned on in your phone's settings, Android may include the app's data,
+        including your expenses and settings, in the backup kept in your Google account, or copy
+        it when you move to a new phone. Google provides this service and we cannot access
+        those backups. You can turn it off in your phone's settings.
+    </p>
+
+    <h2>7. Permissions</h2>
+    <ul>
+        <li><strong>Internet:</strong> to download exchange rates and, if you turn it on, to sync with your Google Sheet.</li>
+        <li><strong>Network state:</strong> a standard permission that only tells an app whether the phone is online.</li>
+    </ul>
+    <p>The app does not ask for your location, contacts, camera, microphone or photos.</p>
+
+    <h2>8. What We Do Not Do</h2>
+    <ul>
+        <li>We do not show ads or use advertising identifiers.</li>
+        <li>We do not include analytics, tracking or crash reporting tools in the app.</li>
+        <li>We do not ask for your name, phone number, or bank or card details.</li>
+        <li>We do not sell your data.</li>
+    </ul>
+    <p>
+        Google Play may give us general statistics and crash reports for apps installed from the
+        Play Store, depending on your phone's settings. These do not include your expenses.
+    </p>
+
+    <h2>9. Keeping and Deleting Your Data</h2>
+    <p>Your data stays on your phone until you remove it. You can:</p>
+    <ul>
+        <li>Delete any expense in the app</li>
+        <li>Remove everything by clearing the app's data in your phone's settings or uninstalling the app</li>
+        <li>Delete synced expenses from your Google Sheet</li>
+        <li>Delete any backup or export files you saved</li>
+        <li>Delete Android backups from your Google account</li>
+    </ul>
+    <p>
+        Uninstalling the app does not delete your Google Sheet, the files you saved
+        or Android backups. We hold no copy of your expenses, so we cannot recover or delete
+        them for you.
+    </p>
+
+    <h2>10. Security</h2>
+    <p>
+        The app's data is protected by Android's app storage and your phone's own security.
+        We recommend using a screen lock and keeping your phone's software up to date.
+    </p>
+
+    <h2>11. Children's Privacy</h2>
+    <p>
+        Budget Tracker is not directed at children under 13, and we do not knowingly
+        collect information from them.
+    </p>
+
+    <h2>12. If You Contact Us</h2>
+    <p>
+        If you email us, we receive your email address and whatever you write. We use it only
+        to reply and help you. You can ask us to delete your messages.
+    </p>
+
+    <h2>13. Changes to This Policy</h2>
+    <p>
+        If we change this policy, we will update the "Last updated" date at the top of
+        this page.
+    </p>
+
+    <h2>14. Contact Us</h2>
+    <p>
+        <strong>Ikechi Ucheagwu</strong><br>
+        Email: <a href="mailto:hello@ikech.dev">hello@ikech.dev</a>
+    </p>
+
+    <footer>
+        &copy; 2026 Ikechi Ucheagwu. All rights reserved.
+    </footer>
+
+</div>
+</body>
+</html>

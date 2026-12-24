@@ -36,6 +36,11 @@ public interface BudgetDao {
     @Query("DELETE FROM category_budgets WHERE userId = :userId AND monthYear = :monthYear")
     void deleteCategoryBudgetsForMonth(String userId, String monthYear);
 
+    /** The most recent budget from before the given month. */
+    @Query("SELECT * FROM monthly_budgets WHERE userId = :userId AND monthYear < :monthYear " +
+           "AND totalBudget > 0 ORDER BY monthYear DESC LIMIT 1")
+    LiveData<MonthlyBudget> getPreviousBudget(String userId, String monthYear);
+
     @Query("SELECT * FROM monthly_budgets ORDER BY monthYear")
     List<MonthlyBudget> getAllMonthlyNow();
 

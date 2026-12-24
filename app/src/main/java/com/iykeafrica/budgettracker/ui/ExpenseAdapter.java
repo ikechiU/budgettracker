@@ -39,6 +39,9 @@ public class ExpenseAdapter extends ListAdapter<Object, RecyclerView.ViewHolder>
         double inMain(Expense e);
         String mainCode();
         boolean syncOn();
+        boolean repeats(Expense e);
+        void onBackup();
+        void onBackupLater();
     }
 
     /** Spending split; {@code donut} picks the Insights look. */
@@ -50,6 +53,12 @@ public class ExpenseAdapter extends ListAdapter<Object, RecyclerView.ViewHolder>
     }
 
     public static final class ListHeader { }
+
+    /** Card asking for a backup. */
+    public static final class BackupReminder {
+        final String text;
+        BackupReminder(String text) { this.text = text; }
+    }
 
     public static final class CategoryHeader {
         final String key; final double spent, limit; final boolean collapsed;
@@ -68,7 +77,7 @@ public class ExpenseAdapter extends ListAdapter<Object, RecyclerView.ViewHolder>
             if (a instanceof Expense) return ((Expense) a).getId().equals(((Expense) b).getId());
             if (a instanceof CategoryHeader) return Objects.equals(((CategoryHeader) a).key, ((CategoryHeader) b).key);
             if (a instanceof Breakdown) return ((Breakdown) a).donut == ((Breakdown) b).donut;
-            return a instanceof ListHeader || a.equals(b);
+            return a instanceof ListHeader || a instanceof BackupReminder || a.equals(b);
         }
         @Override public boolean areContentsTheSame(@NonNull Object a, @NonNull Object b) {
             if (a instanceof Expense) return ((Expense) a).sameContent((Expense) b)
@@ -81,6 +90,7 @@ public class ExpenseAdapter extends ListAdapter<Object, RecyclerView.ViewHolder>
         Object o = getItem(p);
         if (o instanceof Expense)        return R.layout.item_expense;
         if (o instanceof CategoryHeader) return R.layout.item_category_header;
+        if (o instanceof BackupReminder) return R.layout.item_backup_reminder;
         if (o instanceof ListHeader)     return R.layout.item_list_header;
         if (o instanceof Breakdown)
             return ((Breakdown) o).donut ? R.layout.item_chart_header : R.layout.item_breakdown;
@@ -98,6 +108,11 @@ public class ExpenseAdapter extends ListAdapter<Object, RecyclerView.ViewHolder>
         View v = h.itemView;
         if (h instanceof ExpenseHolder)       ((ExpenseHolder) h).bind((Expense) o, host);
         else if (o instanceof CategoryHeader) bindCategory(v, (CategoryHeader) o);
+        else if (o instanceof BackupReminder) {
+            ((TextView) v.findViewById(R.id.tvReminder)).setText(((BackupReminder) o).text);
+            v.findViewById(R.id.btnBackupNow).setOnClickListener(x -> host.onBackup());
+            v.findViewById(R.id.btnRemindLater).setOnClickListener(x -> host.onBackupLater());
+        }
         else if (o instanceof ListHeader)     v.findViewById(R.id.btnSearch).setOnClickListener(x -> host.onSearch());
         else if (o instanceof Breakdown)      bindBreakdown(v, (Breakdown) o);
         else                                  ((TextView) v.findViewById(R.id.tvMonthLabel)).setText((String) o);
@@ -209,6 +224,7 @@ public class ExpenseAdapter extends ListAdapter<Object, RecyclerView.ViewHolder>
             title.setText(e.getTitle());
 
             String s = Categories.labelOf(e.getCategory()) + " · " + Dates.friendly(e.getDate());
+            if (host.repeats(e)) s += " · Monthly";
             if (!e.getNotes().isEmpty()) s += " · " + e.getNotes().replace('\n', ' ');
             if (host.syncOn() && !e.isSynced()) s += " · Not synced yet";
             sub.setText(s);

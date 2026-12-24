@@ -20,6 +20,12 @@ public final class Dates {
                 c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
     }
 
+    public static String of(long time) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(time);
+        return iso(c);
+    }
+
     public static String today()     { return iso(Calendar.getInstance()); }
 
     public static String yesterday() {
