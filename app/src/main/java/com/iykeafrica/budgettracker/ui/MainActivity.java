@@ -38,6 +38,7 @@ import com.iykeafrica.budgettracker.util.Schedule;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 import com.iykeafrica.budgettracker.viewmodel.BudgetSummary;
 import com.iykeafrica.budgettracker.viewmodel.BudgetViewModel;
+import com.iykeafrica.budgettracker.widget.BudgetWidget;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -401,6 +402,7 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
                 if (!any || code.equals("NGN")) {
                     prefs.saveCurrency(code, symbol, country);
                     prefs.saveWatchCurrencies(Collections.singletonList(code));
+                    BudgetWidget.refresh(this);
                     showMainCurrency();
                     return;
                 }

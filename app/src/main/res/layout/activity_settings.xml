@@ -353,7 +353,7 @@
                 android:id="@+id/themeGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="24dp"
+                android:layout_marginBottom="4dp"
                 app:selectionRequired="true"
                 app:singleSelection="true">
 
@@ -381,6 +381,16 @@
                     android:text="Dark"
                     style="@style/Widget.Material3.Button.OutlinedButton" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/swWidgetHidden"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="20dp"
+                android:minHeight="48dp"
+                android:text="@string/widget_hide"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp" />
 
             <!-- ── My Currencies section ──────────────────────────────────── -->
             <TextView

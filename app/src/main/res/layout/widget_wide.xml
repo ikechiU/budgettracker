@@ -1,0 +1,297 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sizes are shares of the height, and text shrinks to fit, so nothing is cut off on any launcher.
+     The sample text is what the widget picker previews.
+     The launcher draws this, so it needs android:tint: app:tint only works inside the app. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_widget"
+    android:clipToOutline="true"
+    android:orientation="vertical"
+    android:padding="14dp"
+    tools:ignore="UseAppTint"
+    tools:targetApi="31">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="20"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/widgetWarning"
+            android:layout_width="16dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_warning"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/widgetLabel"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="8dp"
+            android:autoSizeMaxTextSize="13sp"
+            android:autoSizeStepGranularity="0.5dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/left_to_spend"
+            android:textColor="@color/hero_text"
+            android:textSize="13sp"
+            tools:targetApi="26" />
+
+        <TextView
+            android:id="@+id/widgetMonth"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical|end"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="8dp"
+            android:autoSizeMaxTextSize="13sp"
+            android:autoSizeStepGranularity="0.5dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="December"
+            android:textColor="@color/hero_text"
+            android:textSize="13sp"
+            tools:targetApi="26" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="36"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widgetAmount"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="8dp"
+            android:autoSizeMaxTextSize="27sp"
+            android:autoSizeStepGranularity="0.5dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="$738.06"
+            android:textColor="@color/white"
+            android:textSize="27sp"
+            android:textStyle="bold"
+            tools:targetApi="26" />
+
+        <TextView
+            android:id="@+id/widgetDetail"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical|end"
+            android:autoSizeTextType="uniform"
+            android:autoSizeMinTextSize="8dp"
+            android:autoSizeMaxTextSize="12sp"
+            android:autoSizeStepGranularity="0.5dp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:text="$761.94 of $1,500 spent"
+            android:textColor="@color/hero_text"
+            android:textSize="12sp"
+            tools:targetApi="26" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/widgetBar"
+        style="@android:style/Widget.ProgressBar.Horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="7dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="8dp"
+        android:importantForAccessibility="no"
+        android:max="100"
+        android:progress="51"
+        android:progressDrawable="@drawable/widget_bar" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/tile1"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:foreground="?android:attr/selectableItemBackground">
+
+            <ImageView
+                android:id="@+id/tileBack1"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/bg_widget_tile"
+                android:tint="@color/cat_food" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:paddingHorizontal="3dp"
+                android:paddingVertical="4dp">
+
+                <ImageView
+                    android:id="@+id/tileIcon1"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="5"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_cat_food"
+                    android:tint="@color/on_category" />
+
+                <TextView
+                    android:id="@+id/tileLabel1"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="4"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="7dp"
+                    android:autoSizeMaxTextSize="11sp"
+                    android:autoSizeStepGranularity="0.5dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Food"
+                    android:textColor="@color/on_category"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    tools:targetApi="26" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/tile2"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:foreground="?android:attr/selectableItemBackground">
+
+            <ImageView
+                android:id="@+id/tileBack2"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/bg_widget_tile"
+                android:tint="@color/cat_transport" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:paddingHorizontal="3dp"
+                android:paddingVertical="4dp">
+
+                <ImageView
+                    android:id="@+id/tileIcon2"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="5"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_cat_transport"
+                    android:tint="@color/on_category" />
+
+                <TextView
+                    android:id="@+id/tileLabel2"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="4"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="7dp"
+                    android:autoSizeMaxTextSize="11sp"
+                    android:autoSizeStepGranularity="0.5dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Transport"
+                    android:textColor="@color/on_category"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    tools:targetApi="26" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/tile3"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:foreground="?android:attr/selectableItemBackground">
+
+            <ImageView
+                android:id="@+id/tileBack3"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/bg_widget_tile"
+                android:tint="@color/cat_shopping" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:paddingHorizontal="3dp"
+                android:paddingVertical="4dp">
+
+                <ImageView
+                    android:id="@+id/tileIcon3"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="5"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_cat_shopping"
+                    android:tint="@color/on_category" />
+
+                <TextView
+                    android:id="@+id/tileLabel3"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="4"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="7dp"
+                    android:autoSizeMaxTextSize="11sp"
+                    android:autoSizeStepGranularity="0.5dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Shopping"
+                    android:textColor="@color/on_category"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    tools:targetApi="26" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <ImageView
+            android:id="@+id/widgetAdd"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_widget_add"
+            android:contentDescription="@string/add_expense"
+            android:scaleType="center"
+            android:src="@drawable/ic_widget_plus" />
+    </LinearLayout>
+</LinearLayout>

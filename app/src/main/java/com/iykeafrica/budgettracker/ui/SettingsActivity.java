@@ -42,6 +42,7 @@ import com.iykeafrica.budgettracker.util.Dates;
 import com.iykeafrica.budgettracker.util.ExchangeRateCache;
 import com.iykeafrica.budgettracker.util.Money;
 import com.iykeafrica.budgettracker.util.UserPreferences;
+import com.iykeafrica.budgettracker.widget.BudgetWidget;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
@@ -163,6 +164,9 @@ public class SettingsActivity extends AppCompatActivity {
         MaterialSwitch remind = findViewById(R.id.swRemind);
         remind.setChecked(prefs.isBackupReminderOn());
         remind.setOnCheckedChangeListener((b, on) -> prefs.setBackupReminderOn(on));
+        MaterialSwitch hide = findViewById(R.id.swWidgetHidden);
+        hide.setChecked(prefs.isWidgetHidden());
+        hide.setOnCheckedChangeListener((b, on) -> { prefs.setWidgetHidden(on); BudgetWidget.refresh(this); });
         showLastBackup();
         findViewById(R.id.btnBackup).setOnClickListener(v -> pick(saveBackup, "budget-backup-" + Dates.today() + ".json"));
         findViewById(R.id.btnExport).setOnClickListener(v -> pick(saveSheet, "expenses-" + Dates.today() + ".csv"));

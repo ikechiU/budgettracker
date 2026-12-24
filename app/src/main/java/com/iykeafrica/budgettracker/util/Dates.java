@@ -49,6 +49,9 @@ public final class Dates {
         return reformat(month, "yyyy-MM", "MMMM yyyy");
     }
 
+    /** "December". */
+    public static String monthName(String month) { return reformat(month, "yyyy-MM", "LLLL"); }
+
     /** "Sun 20 Dec", with the year added when it isn't the current one. */
     public static String friendly(String iso) {
         boolean thisYear = iso != null && iso.startsWith(today().substring(0, 4));
