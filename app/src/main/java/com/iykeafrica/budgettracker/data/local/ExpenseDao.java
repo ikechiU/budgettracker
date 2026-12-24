@@ -37,6 +37,14 @@ public interface ExpenseDao {
             "AND substr(date, 1, 7) = :monthPrefix ORDER BY date DESC")
     LiveData<List<Expense>> getExpensesByMonth(String userId, String monthPrefix);
 
+    @Query("SELECT * FROM expenses WHERE userId = :userId AND substr(date, 1, 7) = :monthPrefix")
+    List<Expense> getMonthNow(String userId, String monthPrefix);
+
+    /** Categories by latest use. Repeating bills the app added itself (ids with "_") don't count. */
+    @Query("SELECT category FROM expenses WHERE userId = :userId AND instr(id, '_') = 0 " +
+            "GROUP BY category ORDER BY MAX(date) DESC, MAX(rowid) DESC")
+    List<String> getLatestCategories(String userId);
+
     @Query("SELECT DISTINCT substr(date, 1, 7) FROM expenses " +
             "WHERE userId = :userId ORDER BY date DESC")
     List<String> getAvailableMonths(String userId);

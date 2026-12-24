@@ -4,8 +4,10 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import androidx.room.InvalidationTracker;
 
 import com.iykeafrica.budgettracker.data.local.BudgetDao;
 import com.iykeafrica.budgettracker.data.local.BudgetDatabase;
@@ -16,12 +18,16 @@ import com.iykeafrica.budgettracker.data.local.MonthlyBudget;
 import com.iykeafrica.budgettracker.data.local.RepeatingDao;
 import com.iykeafrica.budgettracker.data.local.RepeatingExpense;
 import com.iykeafrica.budgettracker.data.remote.SheetsRemote;
+import com.iykeafrica.budgettracker.ui.Categories;
 import com.iykeafrica.budgettracker.util.Backup;
 import com.iykeafrica.budgettracker.util.Dates;
 import com.iykeafrica.budgettracker.util.CurrencyConfig;
+import com.iykeafrica.budgettracker.util.ExchangeRateCache;
 import com.iykeafrica.budgettracker.util.Money;
 import com.iykeafrica.budgettracker.util.Schedule;
 import com.iykeafrica.budgettracker.util.UserPreferences;
+import com.iykeafrica.budgettracker.widget.BudgetWidget;
+import com.iykeafrica.budgettracker.widget.WidgetState;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -48,6 +54,7 @@ public class ExpenseRepository {
 
     private static volatile ExpenseRepository instance;
 
+    private final Context         app;
     private final BudgetDatabase  db;
     private final ExpenseDao      expenseDao;
     private final BudgetDao       budgetDao;
@@ -70,6 +77,7 @@ public class ExpenseRepository {
     }
 
     private ExpenseRepository(Context app) {
+        this.app   = app;
         db         = BudgetDatabase.getInstance(app);
         expenseDao = db.expenseDao();
         budgetDao  = db.budgetDao();
@@ -77,6 +85,11 @@ public class ExpenseRepository {
         prefs      = new UserPreferences(app);
         prefs.leaveSharedSheet();
         userId     = prefs.getDeviceId();
+        // Any change to the figures, from any screen, a restore or the Sheet, reaches the widget.
+        disk.execute(() -> db.getInvalidationTracker().addObserver(
+                new InvalidationTracker.Observer("expenses", "monthly_budgets") {
+                    @Override public void onInvalidated(@NonNull Set<String> tables) { BudgetWidget.refresh(app); }
+                }));
     }
 
     // ── Expenses ───────────────────────────────────────────────────────────
@@ -229,6 +242,22 @@ public class ExpenseRepository {
         }));
     }
 
+    // ── Home screen widget ─────────────────────────────────────────────────
+
+    public void loadWidget(Callback<WidgetState> cb) {
+        disk.execute(() -> {
+            String month = Dates.currentMonth(), code = prefs.getCurrencyCode();
+            Map<String, Double> rates = ExchangeRateCache.saved(app);
+            double spent = 0;
+            for (Expense e : expenseDao.getMonthNow(userId, month)) spent += Money.inMain(e, code, rates);
+            MonthlyBudget b = budgetDao.getMonthlyBudgetSync(userId, month);
+            WidgetState s = new WidgetState(prefs.isSetupDone(), prefs.isWidgetHidden(),
+                    CurrencyConfig.symbol(code, code), month, spent, b == null ? 0 : b.getTotalBudget(),
+                    WidgetState.pickShortcuts(Categories.keys(), expenseDao.getLatestCategories(userId)));
+            main.post(() -> cb.onResult(s));
+        });
+    }
+
     // ── Main currency ──────────────────────────────────────────────────────
 
     public void hasExpenses(Callback<Boolean> cb) {
@@ -258,6 +287,7 @@ public class ExpenseRepository {
                     throw new IllegalStateException("Couldn't save the main currency");
             });
             requestSync();
+            BudgetWidget.refresh(app);   // the currency can change with no expenses to convert
             main.post(done);
         });
     }

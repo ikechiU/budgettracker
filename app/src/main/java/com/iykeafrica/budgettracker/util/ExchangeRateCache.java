@@ -62,6 +62,9 @@ public class ExchangeRateCache {
         }).start();
     }
 
+    /** The rates saved on this phone, however old, or null. */
+    public static Map<String, Double> saved(Context ctx) { return parse(new UserPreferences(ctx).getRatesJson()); }
+
     private static Map<String, Double> parse(String json) {
         if (json == null || json.isEmpty()) return null;
         try {

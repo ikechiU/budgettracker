@@ -27,7 +27,7 @@ import java.util.Set;
  * Finds text a person couldn't read. It draws the screen and compares each text colour with the
  * colour really behind it, so it also catches a button whose label matches its background.
  */
-final class TextCheck {
+public final class TextCheck {
 
     /** WCAG AA: 4.5 for normal text, 3 for large text. */
     private static final double NORMAL = 4.5, LARGE = 3;
@@ -35,7 +35,7 @@ final class TextCheck {
     private TextCheck() {}
 
     /** Problems in this window, or this part of one, one line each. Call on the main thread. */
-    static List<String> problems(View root) {
+    public static List<String> problems(View root) {
         Set<String> out = new LinkedHashSet<>();
         List<RecyclerView> lists = new ArrayList<>();
         for (TextView v : texts(root, lists)) {
@@ -64,7 +64,7 @@ final class TextCheck {
     }
 
     /** Visible text. With {@code lists}, puts lists there instead of looking inside them. */
-    static List<TextView> texts(View v, List<RecyclerView> lists) {
+    public static List<TextView> texts(View v, List<RecyclerView> lists) {
         List<TextView> out = new ArrayList<>();
         collect(v, out, lists);
         return out;
@@ -79,7 +79,7 @@ final class TextCheck {
     }
 
     /** What the view shows: its text, or its own hint when empty. */
-    static String text(TextView v) {
+    public static String text(TextView v) {
         CharSequence s = v.length() > 0 ? v.getText() : v.getHint();
         return s == null ? "" : s.toString().trim();
     }

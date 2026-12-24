@@ -5,6 +5,9 @@ import androidx.annotation.DrawableRes;
 
 import com.iykeafrica.budgettracker.R;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** The fixed categories. {@code key} is what's stored, so labels can change without a migration. */
 public enum Categories {
     FOOD("🍔 Food", "Food", R.drawable.ic_cat_food, R.color.cat_food),
@@ -23,6 +26,12 @@ public enum Categories {
 
     Categories(String key, String label, int icon, int color) {
         this.key = key; this.label = label; this.icon = icon; this.color = color;
+    }
+
+    public static List<String> keys() {
+        List<String> out = new ArrayList<>();
+        for (Categories c : values()) out.add(c.key);
+        return out;
     }
 
     public static Categories of(String key) {

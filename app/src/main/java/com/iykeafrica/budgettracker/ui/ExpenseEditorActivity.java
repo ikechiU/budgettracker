@@ -11,9 +11,11 @@ import android.widget.EditText;
 import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 
@@ -43,6 +45,7 @@ import java.util.UUID;
 public class ExpenseEditorActivity extends AppCompatActivity {
 
     static final String EXTRA_ID      = "id";       // in: expense to edit
+    public static final String EXTRA_CATEGORY = "category";   // in: category to start with
     static final String EXTRA_MONTH   = "month";    // out: month the saved expense is in
     static final String EXTRA_DELETED = "deleted";  // out: delete was tapped for this id
 
@@ -62,12 +65,13 @@ public class ExpenseEditorActivity extends AppCompatActivity {
     private boolean largeText;
 
     @Override protected void onCreate(Bundle state) {
+        UserPreferences prefs = new UserPreferences(this);
+        AppCompatDelegate.setDefaultNightMode(prefs.getDarkMode());   // may be the first screen, from the widget
         super.onCreate(state);
         setContentView(R.layout.activity_expense_editor);
         Screens.edgeToEdge(this, findViewById(R.id.hero), findViewById(R.id.root));
 
         repo = ExpenseRepository.get(this);
-        UserPreferences prefs = new UserPreferences(this);
         main = prefs.getCurrencyCode();
         currencies.add(main);
         currencies.addAll(prefs.getWatchCurrencies());
@@ -90,7 +94,8 @@ public class ExpenseEditorActivity extends AppCompatActivity {
         }
 
         currency = main;
-        category = Categories.FOOD.key;
+        String start = getIntent().getStringExtra(EXTRA_CATEGORY);
+        category = start == null ? Categories.FOOD.key : Categories.of(start).key;
         date = Dates.today();
         if (state != null) {
             currency = state.getString("currency", currency);
@@ -333,6 +338,8 @@ public class ExpenseEditorActivity extends AppCompatActivity {
 
     private void finishSaving(Expense e) {
         repo.save(e);
+        // Opened from the widget: no app screen is waiting to show the result.
+        if (getCallingActivity() == null) Toast.makeText(this, R.string.expense_saved, Toast.LENGTH_SHORT).show();
         setResult(RESULT_OK, new Intent().putExtra(EXTRA_MONTH, date.substring(0, 7)));
         finish();
     }

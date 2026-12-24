@@ -32,4 +32,20 @@
     <string name="backup_due">Time to back up your expenses</string>
     <string name="later">Later</string>
     <string name="save_backup">Save backup</string>
+    <string name="left_to_spend">Left to spend</string>
+    <string name="over_budget_by">Over budget by</string>
+    <string name="total_spent">Total spent</string>
+    <string name="widget_small">Left to spend</string>
+    <string name="widget_wide">Left to spend and shortcuts</string>
+    <string name="widget_small_about">See what’s left this month and add an expense</string>
+    <string name="widget_wide_about">See what’s left this month and add to the categories you use most recently</string>
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_start">Open Budget Tracker to get started</string>
+    <string name="widget_of">of %1$s</string>
+    <string name="widget_spent_of">%1$s of %2$s spent</string>
+    <string name="widget_no_budget">No budget yet</string>
+    <string name="widget_hidden">Amounts hidden</string>
+    <string name="widget_add_to">Add %1$s expense</string>
+    <string name="widget_hide">Hide amounts in the home screen widget</string>
+    <string name="expense_saved">Expense saved</string>
 </resources>
