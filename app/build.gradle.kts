@@ -21,6 +21,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // A separate app, so tests and trial builds can never touch real expenses.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

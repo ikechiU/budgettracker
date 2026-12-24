@@ -43,6 +43,11 @@
         <item name="android:focusable">true</item>
         <item name="android:maxLines">1</item>
         <item name="android:textSize">12sp</item>
+        <!-- Shrinks to fit the tab when the phone's text is set very large -->
+        <item name="autoSizeTextType">uniform</item>
+        <item name="autoSizeMinTextSize">10dp</item>
+        <item name="autoSizeMaxTextSize">12sp</item>
+        <item name="autoSizeStepGranularity">1dp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">@color/nav_tint</item>
         <item name="drawableTint">@color/nav_tint</item>

@@ -1,5 +1,7 @@
 # Budget Tracker
 
+[![Checks](https://github.com/ikechiU/budgettracker/actions/workflows/checks.yml/badge.svg?branch=master)](https://github.com/ikechiU/budgettracker/actions/workflows/checks.yml)
+
 ![Budget Tracker: know what's left to spend](play-store-assets/feature-graphic-1024x500.png)
 
 An Android app that shows one thing first: how much you have left to spend this month. It works offline, needs no account, and keeps expenses on the phone unless you choose otherwise.
@@ -56,17 +58,24 @@ Unit tests cover currency conversion, dates, repeating expenses, backup files, s
 ./gradlew testDebugUnitTest
 ```
 
-With a device or emulator connected, this checks that every older database version upgrades without losing expenses:
+With an emulator running, this checks two more things:
+
+- **Upgrades:** every older database version opens without losing expenses.
+- **Screens:** all text on each screen and most pop-ups can be read, in light mode, dark mode and with text at double size. It draws the screen and compares each text colour with what's really behind it.
 
 ```bash
 ./gradlew connectedDebugAndroidTest
 ```
+
+Debug builds install as a separate app (`com.iykeafrica.budgettracker.debug`), so tests never touch the real app's data.
 
 The Google Apps Script is tested against an in-memory sheet with Node.js:
 
 ```bash
 node app/src/test/js/apps_script.test.js
 ```
+
+GitHub runs all of these on every pull request and on `master`.
 
 ## How it's built
 
