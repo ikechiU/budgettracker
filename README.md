@@ -8,17 +8,22 @@ An Android app that shows one thing first: how much you have left to spend this 
 
 ## Screenshots
 
-| Home | Add expense | Insights | Backup | Dark mode |
-|---|---|---|---|---|
-| <img src="play-store-assets/phone-screenshots/1-home.png" width="170" alt="Home screen with the amount left to spend, a category breakdown and recent expenses"> | <img src="play-store-assets/phone-screenshots/2-add.png" width="170" alt="Adding a US dollar expense that is converted to Canadian dollars"> | <img src="play-store-assets/phone-screenshots/3-insights.png" width="170" alt="Spending chart by category with a category limit"> | <img src="play-store-assets/phone-screenshots/4-settings.png" width="170" alt="Settings with storage choice and backup buttons"> | <img src="play-store-assets/phone-screenshots/5-dark.png" width="170" alt="Home screen in dark mode"> |
+| Home | Add expense | Repeating bills | Insights |
+|---|---|---|---|
+| <img src="play-store-assets/phone-screenshots/1-home.png" width="200" alt="Home screen with the amount left to spend, a category breakdown and recent expenses"> | <img src="play-store-assets/phone-screenshots/2-add.png" width="200" alt="Adding a US dollar expense that is converted to Canadian dollars"> | <img src="play-store-assets/phone-screenshots/3-repeat.png" width="200" alt="Adding an internet bill that repeats every month"> | <img src="play-store-assets/phone-screenshots/4-insights.png" width="200" alt="Spending chart by category with a category limit"> |
+
+| New month | Backup | Dark mode |
+|---|---|---|
+| <img src="play-store-assets/phone-screenshots/5-month.png" width="200" alt="A new month offering to reuse the last budget"> | <img src="play-store-assets/phone-screenshots/6-settings.png" width="200" alt="Settings with storage choice and backup buttons"> | <img src="play-store-assets/phone-screenshots/7-dark.png" width="200" alt="Home screen in dark mode"> |
 
 ## What it does
 
-- **Budgets:** a monthly total, optional limits for each category, and a message when you go over.
+- **Budgets:** a monthly total, optional limits for each category, and a message when you go over. A new month can reuse your last budget in one tap.
 - **Expenses:** add, edit, search, and swipe to delete with undo.
+- **Repeating expenses:** rent and subscriptions add themselves every month. The app adds them when you open it, including any months you missed.
 - **32 currencies:** pick any main currency (CAD is the default) and enter expenses in another. The amount you typed is always kept beside the converted one.
 - **Insights:** spending by category for any month, or for all time.
-- **Backup:** save and restore a file, or export a CSV for Google Sheets or Excel.
+- **Backup:** save and restore a file, or export a CSV for Google Sheets or Excel. A card on Home reminds you a month after your last backup.
 - **Optional Google Sheet copy:** connects to a script in your own Google account.
 - **Light and dark modes**, and layouts that adapt to large text.
 
@@ -30,6 +35,8 @@ Expenses live in a database on the phone. There is no app server and no shared o
 - Android's own Google backup may include the app's data, depending on the phone's settings.
 - Backup and CSV files aren't encrypted, so keep them somewhere private.
 - The Google Sheet script uses an access key created on your phone. The key is sent in the request body, never in the address.
+
+The full [privacy policy](https://iykeafrica.github.io/budget-tracker-privacy.html) covers version 1.3 and later.
 
 ## Build it
 
@@ -43,7 +50,7 @@ The app runs on Android 7.0 (API 24) and later. No keys or accounts are needed t
 
 ## Tests
 
-Unit tests cover currency conversion, dates, backup files, sync and the network layer:
+Unit tests cover currency conversion, dates, repeating expenses, backup files, sync and the network layer:
 
 ```bash
 ./gradlew testDebugUnitTest
@@ -83,7 +90,7 @@ flowchart LR
 | `data/local` | Room tables, queries and migrations |
 | `data/repository` | The single source of truth, and the sync steps |
 | `data/remote` | Requests to the user's own Google Sheet |
-| `util` | Currency rules, dates, backup format and preferences |
+| `util` | Currency rules, dates, repeat schedules, backup format and preferences |
 
 These are under `app/src/main/java/com/iykeafrica/budgettracker`. The Google Sheet script is [apps_script.js](app/src/main/res/raw/apps_script.js).
 
@@ -92,6 +99,7 @@ Choices worth knowing about:
 - **The phone always wins.** The Sheet is a copy, and syncing never overwrites an expense stored on the phone.
 - **No guessed exchange rates.** If a rate is missing, the app asks you to go online instead of saving a wrong amount.
 - **Editing keeps the original rate.** Fixing a typo in an old expense doesn't change what it cost.
+- **Repeating expenses are never added twice.** Each one's ID is built from its date, so opening the app again can't duplicate it.
 
 ## Images
 
