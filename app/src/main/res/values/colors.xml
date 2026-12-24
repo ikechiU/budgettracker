@@ -1,5 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <color name="white">#FFFFFF</color>
+    <color name="hero">#123F7A</color>
+    <color name="hero_soft">#2B568F</color>
+    <color name="hero_track">#3A6299</color>
+    <color name="hero_text">#D5E3F5</color>
+    <color name="accent">#FFC857</color>
+    <color name="on_accent">#14202E</color>
+    <color name="blue_500">#1B5FA8</color>
+    <color name="on_action">#FFFFFF</color>
+    <color name="bg_screen">#FFFFFF</color>
+    <color name="surface_card">#FFFFFF</color>
+    <color name="soft">#F1F4F8</color>
+    <color name="text_primary">#14202E</color>
+    <color name="text_secondary">#566373</color>
+    <color name="divider">#E3E8EE</color>
+    <color name="handle">#C3CCD6</color>
+    <color name="danger">#B3261E</color>
+    <color name="on_danger">#FFFFFF</color>
+    <color name="ok">#1E6B34</color>
+    <color name="warn">#8A4B00</color>
+    <color name="snack">#14202E</color>
+    <color name="on_snack">#FFFFFF</color>
+    <color name="snack_action">#FFC857</color>
+    <color name="cat_food">#FFB79A</color>
+    <color name="cat_transport">#9ADBD0</color>
+    <color name="cat_housing">#A9C7F2</color>
+    <color name="cat_utilities">#FFDB85</color>
+    <color name="cat_health">#F5B3C4</color>
+    <color name="cat_fun">#CDBBF5</color>
+    <color name="cat_shopping">#F6CDA6</color>
+    <color name="cat_other">#CBD3DC</color>
+    <color name="on_category">#14202E</color>
 </resources>
