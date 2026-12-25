@@ -70,7 +70,7 @@ With an emulator running, this checks six more things:
 - **Screens:** all text on each screen and most pop-ups can be read, in light mode, dark mode and with text at double size. It draws the screen and compares each text colour with what's really behind it.
 - **Categories:** renaming, removing and restoring your own keeps expenses and limits in step.
 - **Income:** it never counts as spending, and missed repeats are added once.
-- **App lock:** each screen stays covered until it's unlocked. The test gives the emulator a PIN and removes it afterwards, so don't run it on your own phone.
+- **App lock:** each screen stays covered until it's unlocked.
 - **Widget:** every state fits at six sizes, and a live widget follows new expenses and budget changes.
 
 ```bash

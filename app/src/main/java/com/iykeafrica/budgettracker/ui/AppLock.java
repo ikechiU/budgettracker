@@ -14,6 +14,7 @@ import android.view.WindowManager;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.annotation.VisibleForTesting;
 import androidx.biometric.BiometricManager.Authenticators;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
@@ -33,6 +34,9 @@ public final class AppLock {
     private static boolean unlocked;
     private static int  started;     // screens of this app in view
     private static long leftAt;
+
+    /** Tests set this, because not every emulator accepts a PIN. */
+    @VisibleForTesting static Boolean phoneHasLockForTest;
 
     private AppLock() {}
 
@@ -75,6 +79,7 @@ public final class AppLock {
     static void lock()   { unlocked = false; }
 
     static boolean phoneHasLock(Context c) {
+        if (phoneHasLockForTest != null) return phoneHasLockForTest;
         KeyguardManager k = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
         return k != null && k.isDeviceSecure();
     }
