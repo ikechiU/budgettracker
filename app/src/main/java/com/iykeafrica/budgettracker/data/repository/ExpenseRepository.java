@@ -24,6 +24,7 @@ import com.iykeafrica.budgettracker.util.Dates;
 import com.iykeafrica.budgettracker.util.CurrencyConfig;
 import com.iykeafrica.budgettracker.util.ExchangeRateCache;
 import com.iykeafrica.budgettracker.util.Money;
+import com.iykeafrica.budgettracker.util.MyCategory;
 import com.iykeafrica.budgettracker.util.Schedule;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 import com.iykeafrica.budgettracker.widget.BudgetWidget;
@@ -85,6 +86,7 @@ public class ExpenseRepository {
         prefs      = new UserPreferences(app);
         prefs.leaveSharedSheet();
         userId     = prefs.getDeviceId();
+        Categories.setOwn(prefs.getMyCategories());
         // Any change to the figures, from any screen, a restore or the Sheet, reaches the widget.
         disk.execute(() -> db.getInvalidationTracker().addObserver(
                 new InvalidationTracker.Observer("expenses", "monthly_budgets") {
@@ -242,6 +244,61 @@ public class ExpenseRepository {
         }));
     }
 
+    // ── My categories ──────────────────────────────────────────────────────
+
+    /**
+     * Adds a category, or replaces {@code old}. A new name is carried over to its expenses,
+     * repeating expenses and limits. Adding a removed one again brings it back.
+     */
+    public void saveCategory(String old, MyCategory c, Runnable done) {
+        changeCategories(done, all -> {
+            for (int i = 0; i < all.size(); i++) {
+                String was = all.get(i).name;
+                if (old == null ? !was.equalsIgnoreCase(c.name) : !was.equals(old)) continue;
+                if (!was.equals(c.name)) {
+                    expenseDao.renameCategory(was, c.name);
+                    repeatingDao.renameCategory(was, c.name);
+                    budgetDao.renameCategory(was, c.name);
+                }
+                all.set(i, c);
+                return;
+            }
+            all.add(c);
+        });
+    }
+
+    /** Stops offering a category. Its expenses and limits stay as they are. */
+    public void removeCategory(String name, Runnable done) {
+        changeCategories(done, all -> {
+            for (int i = 0; i < all.size(); i++) {
+                MyCategory m = all.get(i);
+                if (!m.name.equals(name)) continue;
+                MyCategory hidden = new MyCategory(m.name, m.icon, m.color);
+                hidden.hidden = true;
+                all.set(i, hidden);
+            }
+        });
+    }
+
+    private void changeCategories(Runnable done, Callback<List<MyCategory>> change) {
+        disk.execute(() -> {
+            db.runInTransaction(() -> {
+                List<MyCategory> all = prefs.getMyCategories();
+                change.onResult(all);
+                saveCategories(all);
+            });
+            requestSync();
+            BudgetWidget.refresh(app);
+            main.post(done);
+        });
+    }
+
+    /** Last step of a transaction: if it can't be saved, throwing rolls the rest back. */
+    private void saveCategories(List<MyCategory> all) {
+        if (!prefs.saveMyCategories(all)) throw new IllegalStateException("Couldn't save the categories");
+        Categories.setOwn(all);
+    }
+
     // ── Home screen widget ─────────────────────────────────────────────────
 
     public void loadWidget(Callback<WidgetState> cb) {
@@ -306,9 +363,11 @@ public class ExpenseRepository {
                 db.runInTransaction(() -> {
                     List<Expense> all = expenseDao.getAllNow();
                     count[0] = all.size();
-                    text[0] = spreadsheet ? Backup.csv(all, prefs.getCurrencyCode())
-                            : Backup.of(prefs.getCurrencyCode(), all, budgetDao.getAllMonthlyNow(),
-                                    budgetDao.getAllCategoryNow(), repeatingDao.getAllNow()).toJson();
+                    if (spreadsheet) { text[0] = Backup.csv(all, prefs.getCurrencyCode()); return; }
+                    Backup b = Backup.of(prefs.getCurrencyCode(), all, budgetDao.getAllMonthlyNow(),
+                            budgetDao.getAllCategoryNow(), repeatingDao.getAllNow());
+                    b.categories = prefs.getMyCategories();
+                    text[0] = b.toJson();
                 });
                 to.write(text[0]);
                 n = count[0];
@@ -358,6 +417,8 @@ public class ExpenseRepository {
                     else budgetDao.upsertCategoryBudgets(Collections.singletonList(new CategoryBudget(
                             id + "_" + x.category, userId, x.month, x.category, x.amount * factor)));
                 }
+                List<MyCategory> mine = prefs.getMyCategories();
+                if (b.addMissingTo(mine)) saveCategories(mine);
                 if (adopt) {
                     CurrencyConfig.Currency c = CurrencyConfig.findByCode(b.mainCurrency);
                     prefs.saveWatchCurrencies(Collections.singletonList(c.currencyCode));

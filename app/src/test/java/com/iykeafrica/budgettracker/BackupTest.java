@@ -7,9 +7,11 @@ import com.iykeafrica.budgettracker.data.local.Expense;
 import com.iykeafrica.budgettracker.data.local.MonthlyBudget;
 import com.iykeafrica.budgettracker.data.local.RepeatingExpense;
 import com.iykeafrica.budgettracker.util.Backup;
+import com.iykeafrica.budgettracker.util.MyCategory;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -55,6 +57,26 @@ public class BackupTest {
         Backup b = Backup.parse("{\"app\":\"budget-tracker\",\"version\":1,\"mainCurrency\":\"CAD\",\"expenses\":[],\"budgets\":[]}");
         assertTrue(b.toRepeating("u").isEmpty());
         assertTrue(Backup.parse(json().replaceAll("(?s)\"repeating\": \\[.*?\\]", "\"repeating\": null")).toRepeating("u").isEmpty());
+    }
+
+    @Test public void ownCategoriesAreIncludedOnce() throws Exception {
+        Backup b = Backup.parse(json());
+        b.categories.add(new MyCategory("Pets", "paw", "green"));
+        b.categories.add(new MyCategory("School", "book", "sky"));
+        List<MyCategory> mine = new ArrayList<>(Collections.singletonList(new MyCategory("Pets", "star", "pink")));
+        Backup again = Backup.parse(b.toJson());
+        assertTrue(again.addMissingTo(mine));
+        assertEquals(2, mine.size());
+        assertEquals("star", mine.get(0).icon);   // this phone's own look wins
+        assertEquals("book", mine.get(1).icon);
+        assertFalse(again.addMissingTo(mine));
+        assertThrows(Backup.BadFileException.class, () -> Backup.parse(b.toJson().replace("\"Pets\"", "\"\"")));
+    }
+
+    @Test public void filesFromBeforeOwnCategoriesStillOpen() throws Exception {
+        String old = json().replaceAll("(?s),\\s*\"categories\": \\[.*?\\]", "");
+        assertFalse(old.contains("categories"));
+        assertFalse(Backup.parse(old).addMissingTo(new ArrayList<>()));
     }
 
     @Test public void deviceIdIsNotInTheFile() { assertFalse(json().contains("private-device-id")); }

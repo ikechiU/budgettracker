@@ -41,6 +41,7 @@ public class UserPreferences {
     private static final String KEY_REMIND_FROM      = "backup_reminder_from";
     private static final String KEY_REMIND_AFTER     = "backup_reminder_after";
     private static final String KEY_LAST_BACKUP      = "last_backup";
+    private static final String KEY_MY_CATEGORIES    = "my_categories";
     private static final String KEY_WIDGET_HIDDEN    = "widget_amounts_hidden";
     private static final String KEY_SYNC_NOTICE      = "shared_sheet_notice";
 
@@ -135,6 +136,22 @@ public class UserPreferences {
         boolean show = prefs.getBoolean(KEY_SYNC_NOTICE, false);
         if (show) prefs.edit().remove(KEY_SYNC_NOTICE).apply();
         return show;
+    }
+
+    // ── My categories ──────────────────────────────────────────────────────
+
+    public List<MyCategory> getMyCategories() {
+        List<MyCategory> out = new ArrayList<>();
+        try {
+            MyCategory[] saved = GSON.fromJson(prefs.getString(KEY_MY_CATEGORIES, "[]"), MyCategory[].class);
+            if (saved != null) for (MyCategory m : saved) if (m != null && m.name != null) out.add(m);
+        } catch (RuntimeException ignored) { }
+        return out;
+    }
+
+    /** Written at once, so it can be the last step of a database change. */
+    public boolean saveMyCategories(List<MyCategory> all) {
+        return prefs.edit().putString(KEY_MY_CATEGORIES, GSON.toJson(all)).commit();
     }
 
     // ── Home screen widget ─────────────────────────────────────────────────

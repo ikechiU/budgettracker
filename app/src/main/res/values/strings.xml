@@ -48,4 +48,17 @@
     <string name="widget_add_to">Add %1$s expense</string>
     <string name="widget_hide">Hide amounts in the home screen widget</string>
     <string name="expense_saved">Expense saved</string>
+    <string name="new_category">New category</string>
+    <string name="edit_category">Edit category</string>
+    <string name="category_name">Name</string>
+    <string name="icon">Icon</string>
+    <string name="colour">Colour</string>
+    <string name="amount">Amount</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="edit">Edit</string>
+    <string name="remove">Remove</string>
+    <string name="my_categories">My categories</string>
+    <string name="my_categories_about">Add your own, such as Pets or School, with an icon and a colour.</string>
+    <string name="add_category">Add a category</string>
 </resources>

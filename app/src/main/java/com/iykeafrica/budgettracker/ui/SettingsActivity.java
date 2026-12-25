@@ -41,6 +41,7 @@ import com.iykeafrica.budgettracker.util.CurrencyConfig;
 import com.iykeafrica.budgettracker.util.Dates;
 import com.iykeafrica.budgettracker.util.ExchangeRateCache;
 import com.iykeafrica.budgettracker.util.Money;
+import com.iykeafrica.budgettracker.util.MyCategory;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 import com.iykeafrica.budgettracker.widget.BudgetWidget;
 
@@ -88,6 +89,7 @@ public class SettingsActivity extends AppCompatActivity {
         bindViews();
         applySelection(selectedMode);
         refreshWatchedCurrencies();
+        showCategories();
         showRepeating();
         if (savedInstanceState == null && getIntent().getBooleanExtra(EXTRA_BACKUP, false))
             findViewById(R.id.btnBackup).performClick();
@@ -294,6 +296,37 @@ public class SettingsActivity extends AppCompatActivity {
         long last = prefs.getLastBackup();
         ((TextView) findViewById(R.id.tvLastBackup)).setText(last == 0 ? "No backup saved yet"
                 : "Last backup: " + Dates.friendly(Dates.of(last)));
+    }
+
+    // ── My categories ──────────────────────────────────────────────────────
+
+    private void showCategories() {
+        LinearLayout list = findViewById(R.id.listCategories);
+        list.removeAllViews();
+        for (MyCategory m : Categories.own()) {
+            if (m.hidden) continue;
+            Categories look = Categories.of(m.name);
+            View row = getLayoutInflater().inflate(R.layout.item_my_category, list, false);
+            android.widget.ImageView icon = row.findViewById(R.id.ivMyCategory);
+            icon.setImageResource(look.icon);
+            icon.setBackgroundTintList(android.content.res.ColorStateList.valueOf(getColorCompat(look.color)));
+            ((TextView) row.findViewById(R.id.tvMyCategory)).setText(m.name);
+            View edit = row.findViewById(R.id.btnEditCategory), remove = row.findViewById(R.id.btnRemoveCategory);
+            edit.setContentDescription("Edit " + m.name);
+            edit.setOnClickListener(v -> CategoryDialog.show(this, m, name -> showCategories()));
+            remove.setContentDescription("Remove " + m.name);
+            remove.setOnClickListener(v -> new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle("Remove " + m.name + "?")
+                    .setMessage("You won’t be able to choose it for new expenses. Expenses you already have stay in "
+                            + m.name + ". To bring it back, add a category with the same name.")
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.remove, (d, w) ->
+                            ExpenseRepository.get(this).removeCategory(m.name, () -> { if (!isDestroyed()) showCategories(); }))
+                    .show());
+            list.addView(row);
+        }
+        findViewById(R.id.tvNoCategories).setVisibility(list.getChildCount() == 0 ? View.VISIBLE : View.GONE);
+        findViewById(R.id.btnAddCategory).setOnClickListener(v -> CategoryDialog.show(this, null, name -> showCategories()));
     }
 
     // ── Repeating expenses ─────────────────────────────────────────────────

@@ -34,6 +34,7 @@ import com.iykeafrica.budgettracker.data.local.RepeatingExpense;
 import com.iykeafrica.budgettracker.util.CurrencyConfig;
 import com.iykeafrica.budgettracker.util.Dates;
 import com.iykeafrica.budgettracker.util.Money;
+import com.iykeafrica.budgettracker.util.MyCategory;
 import com.iykeafrica.budgettracker.util.Schedule;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 import com.iykeafrica.budgettracker.viewmodel.BudgetSummary;
@@ -61,6 +62,7 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
     private String          query = "";
     private String          mainCode;
     private boolean         alertAfterSave;
+    private List<MyCategory> shownCategories;
     private final Set<String> collapsed = new HashSet<>();
     private final Set<String> repeating = new HashSet<>();
 
@@ -433,6 +435,10 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
         super.onResume();
         showMainCurrency();
         addDueRepeats();
+        if (shownCategories != Categories.own()) {   // changed in Settings or while adding an expense
+            shownCategories = Categories.own();
+            adapter.notifyDataSetChanged();
+        }
         rebuild(false);   // the backup card may have become due, or been dealt with
     }
 

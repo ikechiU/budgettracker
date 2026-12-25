@@ -31,5 +31,9 @@
     <color name="cat_fun">#CDBBF5</color>
     <color name="cat_shopping">#F6CDA6</color>
     <color name="cat_other">#CBD3DC</color>
+    <color name="cat_green">#BBDDA0</color>
+    <color name="cat_sky">#9FD8F0</color>
+    <color name="cat_lilac">#E8B4E4</color>
+    <color name="cat_sand">#DCCBA4</color>
     <color name="on_category">#14202E</color>
 </resources>

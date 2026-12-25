@@ -22,6 +22,9 @@ public interface ExpenseDao {
     @Query("DELETE FROM expenses WHERE id = :id")
     void deleteById(String id);
 
+    @Query("UPDATE expenses SET category = :to, isSynced = 0 WHERE category = :from")
+    void renameCategory(String from, String to);
+
     @Query("UPDATE expenses SET isSynced = 1 WHERE id = :id")
     void markAsSynced(String id);
 
