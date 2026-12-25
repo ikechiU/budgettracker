@@ -34,6 +34,11 @@ public class MigrationTest {
             db.execSQL("CREATE TABLE monthly_budgets (id TEXT NOT NULL PRIMARY KEY, userId TEXT, monthYear TEXT, totalBudget REAL NOT NULL)");
             db.execSQL("CREATE TABLE category_budgets (id TEXT NOT NULL PRIMARY KEY, userId TEXT, monthYear TEXT, category TEXT, budgetAmount REAL NOT NULL)");
         }
+        if (version >= 9) {
+            db.execSQL("CREATE TABLE repeating_expenses (id TEXT NOT NULL PRIMARY KEY, userId TEXT, title TEXT, amount REAL NOT NULL, "
+                    + "currency TEXT, category TEXT, notes TEXT, dayOfMonth INTEGER NOT NULL, nextDate TEXT)");
+            db.execSQL("INSERT INTO repeating_expenses VALUES ('old', 'u', 'Phone', 40, 'CAD', 'c', '', 5, '2027-06-05')");
+        }
         String cols = "INSERT INTO expenses (id, userId, title, amount, date, category, isSynced) VALUES ";
         db.execSQL(cols + "('iso', 'u', 'Lunch', 12.5, '2026-05-27', 'c', 1)");
         if (version <= 4)
@@ -44,7 +49,7 @@ public class MigrationTest {
     }
 
     @Test public void everyOldVersionUpgradesAndKeepsItsExpenses() {
-        for (int v = 2; v <= 8; v++) {
+        for (int v = 2; v <= 9; v++) {
             BudgetDatabase db = upgradeFrom(v);
             try {
                 Expense iso = db.expenseDao().getById("iso");
@@ -54,6 +59,7 @@ public class MigrationTest {
                 assertEquals("", iso.getNotes());
                 if (v <= 4) assertEquals("from " + v, "2026-05-28", db.expenseDao().getById("js").getDate());
                 db.repeatingDao().upsert(new RepeatingExpense("r", "Rent", 1200, "CAD", "c", "", 31, "2027-01-31"));
+                if (v >= 9) assertEquals("month", db.repeatingDao().getById("old").every);
                 assertEquals(1, db.repeatingDao().getDue("2027-01-31").size());
                 assertEquals(0, db.repeatingDao().getDue("2027-01-30").size());
             } finally { db.close(); }

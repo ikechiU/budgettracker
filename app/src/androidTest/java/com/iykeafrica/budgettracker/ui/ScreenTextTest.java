@@ -155,7 +155,11 @@ public class ScreenTextTest {
         waitFor("Save expense");
         click(R.id.swRepeat);
         waitForPart("Next one:");
+        waitFor("2 weeks");
         check("add expense");
+        click("Income");
+        waitFor("Save income");
+        check("add income");
     }
 
     @Test public void editExpense() {
@@ -209,6 +213,22 @@ public class ScreenTextTest {
         click(R.id.navBudget);
         waitFor("Childrens school");
         check("budget with own categories");
+    }
+
+    @Test public void incomeAndLastMonth() {
+        addExpenses();
+        String last = Dates.shiftMonth(month, -1) + "-01";
+        BudgetDatabase.getInstance(app).expenseDao().insertMissing(Arrays.asList(
+                new Expense("pay", id(), "Salary", 3000, Dates.today(), Expense.INCOME, "", false),
+                new Expense("before", id(), "Party", 900, last, Categories.FUN.key, "", false),
+                new Expense("before2", id(), "Snack", 1, last, Categories.FOOD.key, "", false)));
+        open(MainActivity.class);
+        waitFor("Money in and out");
+        waitFor("+$3,000");
+        check("home with income");
+        click(R.id.navInsights);
+        waitForPart("Compared with ");
+        check("insights with a comparison");
     }
 
     @Test public void deletedMessage() {

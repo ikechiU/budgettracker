@@ -32,6 +32,7 @@ public class BudgetViewModel extends AndroidViewModel {
     private final MutableLiveData<Boolean> insights = new MutableLiveData<>(false);
     private final MutableLiveData<Map<String, Double>> rates = new MutableLiveData<>();
     private final LiveData<List<Expense>> expenses;
+    private final LiveData<List<Expense>> monthBefore;
     private final LiveData<MonthlyBudget> budget;
     private final LiveData<List<CategoryBudget>> categoryBudgets;
     private final LiveData<MonthlyBudget> previousBudget;
@@ -43,6 +44,8 @@ public class BudgetViewModel extends AndroidViewModel {
         prefs      = new UserPreferences(app);
 
         expenses        = Transformations.switchMap(month, repository::getExpenses);
+        monthBefore     = Transformations.switchMap(month, m -> m == null
+                ? new MutableLiveData<>(null) : repository.getExpenses(Dates.shiftMonth(m, -1)));
         budget          = Transformations.switchMap(month, repository::getMonthlyBudget);
         categoryBudgets = Transformations.switchMap(month, repository::getCategoryBudgets);
 
@@ -60,6 +63,8 @@ public class BudgetViewModel extends AndroidViewModel {
     public LiveData<String> getMonth()              { return month; }
     public LiveData<Boolean> getInsights()          { return insights; }
     public LiveData<List<Expense>> getExpenses()    { return expenses; }
+    /** The month before the one shown, or null for all time. */
+    public LiveData<List<Expense>> getMonthBefore() { return monthBefore; }
     /** An earlier budget to reuse, or null. */
     public LiveData<MonthlyBudget> getPreviousBudget() { return previousBudget; }
     public LiveData<Map<String, Double>> getLiveRates() { return rates; }
@@ -81,10 +86,11 @@ public class BudgetViewModel extends AndroidViewModel {
     private void recompute() {
         List<Expense> list = expenses.getValue();
         if (list == null) return;
-        double total = 0;
+        double total = 0, income = 0;
         Map<String, Double> spent = new HashMap<>(), limits = new HashMap<>();
         for (Expense e : list) {
             double v = inMain(e);
+            if (e.isIncome()) { income += v; continue; }
             total += v;
             Double old = spent.get(e.getCategory());
             spent.put(e.getCategory(), (old == null ? 0 : old) + v);
@@ -92,6 +98,6 @@ public class BudgetViewModel extends AndroidViewModel {
         MonthlyBudget b = budget.getValue();
         if (categoryBudgets.getValue() != null)
             for (CategoryBudget c : categoryBudgets.getValue()) limits.put(c.getCategory(), c.getBudgetAmount());
-        summary.setValue(new BudgetSummary(b == null ? 0 : b.getTotalBudget(), total, spent, limits));
+        summary.setValue(new BudgetSummary(b == null ? 0 : b.getTotalBudget(), total, income, spent, limits));
     }
 }

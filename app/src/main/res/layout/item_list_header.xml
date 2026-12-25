@@ -9,6 +9,7 @@
     android:paddingEnd="12dp">
 
     <TextView
+        android:id="@+id/tvListHeader"
         style="@style/Heading"
         android:layout_width="0dp"
         android:layout_height="wrap_content"

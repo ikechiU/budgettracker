@@ -19,18 +19,34 @@ public class ScheduleTest {
     }
 
     @Test public void aNewRepeatNeverFillsInThePast() {
-        assertEquals("2027-01-05", Schedule.firstRepeat("2026-10-05", "2026-12-24", 5));
-        assertEquals("2026-12-28", Schedule.firstRepeat("2026-10-28", "2026-12-24", 28));
-        assertEquals("2027-03-10", Schedule.firstRepeat("2027-02-10", "2026-12-24", 10));
-        assertEquals("2027-01-24", Schedule.firstRepeat("2026-12-24", "2026-12-24", 24));
+        assertEquals("2027-01-05", Schedule.firstRepeat("month", "2026-10-05", "2026-12-24", 5));
+        assertEquals("2026-12-28", Schedule.firstRepeat("month", "2026-10-28", "2026-12-24", 28));
+        assertEquals("2027-03-10", Schedule.firstRepeat("month", "2027-02-10", "2026-12-24", 10));
+        assertEquals("2027-01-24", Schedule.firstRepeat("month", "2026-12-24", "2026-12-24", 24));
     }
 
     @Test public void missedMonthsAreAllDue() {
         assertEquals(Arrays.asList("2027-01-31", "2027-02-28", "2027-03-31"),
-                Schedule.due("2027-01-31", 31, "2027-04-01"));
-        assertEquals(1, Schedule.due("2027-01-31", 31, "2027-01-31").size());
-        assertTrue(Schedule.due("2027-01-31", 31, "2027-01-30").isEmpty());
-        assertEquals(60, Schedule.due("2027-01-01", 1, "2099-01-01").size());
+                Schedule.due("month", "2027-01-31", 31, "2027-04-01"));
+        assertEquals(1, Schedule.due("month", "2027-01-31", 31, "2027-01-31").size());
+        assertTrue(Schedule.due("month", "2027-01-31", 31, "2027-01-30").isEmpty());
+        assertEquals(60, Schedule.due("month", "2027-01-01", 1, "2099-01-01").size());
+    }
+
+    @Test public void weeksAndYears() {
+        assertEquals("2027-01-01", Schedule.next("week", "2026-12-25", 25));
+        assertEquals("2027-01-08", Schedule.next("2weeks", "2026-12-25", 25));
+        assertEquals("2027-12-25", Schedule.next("year", "2026-12-25", 25));
+        assertEquals("2029-02-28", Schedule.next("year", "2028-02-29", 29));
+        assertEquals("Leap days come back", "2032-02-29", Schedule.next("year", "2031-02-28", 29));
+    }
+
+    @Test public void weeklyRepeatsKeepTheirDayOfTheWeek() {
+        assertEquals("2026-12-31", Schedule.firstRepeat("week", "2026-12-03", "2026-12-24", 3));
+        assertEquals("2026-12-31", Schedule.firstRepeat("2weeks", "2026-12-03", "2026-12-24", 3));
+        assertEquals("2027-12-03", Schedule.firstRepeat("year", "2025-12-03", "2026-12-24", 3));
+        assertEquals(Arrays.asList("2026-12-10", "2026-12-17", "2026-12-24"),
+                Schedule.due("week", "2026-12-10", 10, "2026-12-24"));
     }
 
     @Test public void backupIsDueAMonthAfterTheLastOne() {

@@ -353,7 +353,7 @@
                 android:id="@+id/themeGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="4dp"
+                android:layout_marginBottom="20dp"
                 app:selectionRequired="true"
                 app:singleSelection="true">
 
@@ -381,6 +381,28 @@
                     android:text="Dark"
                     style="@style/Widget.Material3.Button.OutlinedButton" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <TextView
+                style="@style/Heading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/privacy" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/swLock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/lock_app"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_about"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/swWidgetHidden"
@@ -507,7 +529,7 @@
                     style="@style/Heading"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Repeating expenses" />
+                    android:text="Repeating expenses and income" />
 
                 <LinearLayout
                     android:id="@+id/listRepeating"

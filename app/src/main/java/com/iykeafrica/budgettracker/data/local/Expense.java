@@ -8,6 +8,12 @@ import androidx.room.PrimaryKey;
 @Entity(tableName = "expenses")
 public class Expense {
 
+    /**
+     * Income is a row with this category. It needs no extra column, so a Google Sheet that is
+     * already connected shows it correctly with the script it has.
+     */
+    public static final String INCOME = "💰 Income";
+
     @PrimaryKey
     @NonNull
     private String id;
@@ -55,6 +61,8 @@ public class Expense {
                 && getBaseCurrencyCode().equals(o.getBaseCurrencyCode())
                 && Double.compare(originalAmount, o.originalAmount) == 0;
     }
+
+    public boolean isIncome() { return INCOME.equals(category); }
 
     @NonNull public String getId()        { return id; }
     public String getUserId()             { return userId; }

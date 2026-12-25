@@ -79,6 +79,25 @@ public class BackupTest {
         assertFalse(Backup.parse(old).addMissingTo(new ArrayList<>()));
     }
 
+    @Test public void olderVersionsAreOnlyKeptAwayFromFilesTheyWouldMisread() throws Exception {
+        assertTrue(json().contains("\"version\": 1"));
+        Expense pay = new Expense("2", "u", "Salary", 3000, "2026-12-01", Expense.INCOME, "", true);
+        String income = Backup.of("CAD", Collections.singletonList(pay), Collections.emptyList(),
+                Collections.emptyList(), Collections.emptyList()).toJson();
+        assertTrue(income.contains("\"version\": 2"));
+        assertTrue(Backup.parse(income).toExpenses("u", "CAD", null).get(0).isIncome());
+        assertTrue(Backup.csv(Collections.singletonList(pay), "CAD").contains("Salary,Income,3000.00,3000.00,CAD,,Income"));
+        RepeatingExpense r = new RepeatingExpense("r", "Gym", 20, "CAD", "c", "", 3, "2027-01-03");
+        r.every = RepeatingExpense.WEEK;
+        String weekly = Backup.of("CAD", Collections.emptyList(), Collections.emptyList(),
+                Collections.emptyList(), Collections.singletonList(r)).toJson();
+        assertTrue(weekly.contains("\"version\": 2"));
+        assertEquals("week", Backup.parse(weekly).toRepeating("u").get(0).every);
+        assertThrows(Backup.BadFileException.class, () -> Backup.parse(weekly.replace("\"week\"", "\"hourly\"")));
+        assertEquals("Files before 1.7 are monthly", "month",
+                Backup.parse(json().replaceAll(",\\s*\"every\": \"month\"", "")).toRepeating("u").get(0).every);
+    }
+
     @Test public void deviceIdIsNotInTheFile() { assertFalse(json().contains("private-device-id")); }
 
     @Test public void convertsToThisPhonesCurrency() throws Exception {
@@ -94,15 +113,15 @@ public class BackupTest {
                 json().replace("\"CAD\"", "null"), json().replace("\"id\": \"1\"", "\"id\": \"\""),
                 json().replace("\"amount\": 14.0", "\"amount\": -14.0"),
                 json().replace("\"day\": 31", "\"day\": 0"), json().replace("2027-01-31", "2027-13-31"),
-                json().replace("\"version\": 1", "\"version\": 2"));
+                json().replace("\"version\": 1", "\"version\": 3"));
         for (String s : bad) assertThrows(s, Backup.BadFileException.class, () -> Backup.parse(s));
     }
 
     @Test public void spreadsheetIsQuotedAndCannotRunFormulas() {
         String csv = Backup.csv(Arrays.asList(expense("=HYPERLINK(1)", "say \"hi\", ok"), expense("Bus", "")), "CAD");
         String[] lines = csv.split("\r\n");
-        assertEquals("\uFEFFDate,Description,Category,Amount (CAD),Entered amount,Entered currency,Note", lines[0]);
-        assertEquals("2026-12-01,'=HYPERLINK(1),Food,14.00,10.00,USD,\"say \"\"hi\"\", ok\"", lines[1]);
-        assertEquals("2026-12-01,Bus,Food,14.00,10.00,USD,", lines[2]);
+        assertEquals("\uFEFFDate,Description,Category,Amount (CAD),Entered amount,Entered currency,Note,Type", lines[0]);
+        assertEquals("2026-12-01,'=HYPERLINK(1),Food,14.00,10.00,USD,\"say \"\"hi\"\", ok\",Expense", lines[1]);
+        assertEquals("2026-12-01,Bus,Food,14.00,10.00,USD,,Expense", lines[2]);
     }
 }

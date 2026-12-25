@@ -42,16 +42,19 @@ import java.util.Map;
 import java.util.TimeZone;
 import java.util.UUID;
 
-/** Adds an expense, or edits the one whose id is in {@link #EXTRA_ID}. */
+/** Adds an expense or income, or edits the one whose id is in {@link #EXTRA_ID}. */
 public class ExpenseEditorActivity extends AppCompatActivity {
 
     static final String EXTRA_ID      = "id";       // in: expense to edit
     public static final String EXTRA_CATEGORY = "category";   // in: category to start with
     static final String EXTRA_MONTH   = "month";    // out: month the saved expense is in
+    static final String EXTRA_INCOME  = "income";   // out: what was saved is income
     static final String EXTRA_DELETED = "deleted";  // out: delete was tapped for this id
 
     private ExpenseRepository repo;
     private String main, currency, category, date;
+    private boolean income;            // category is kept, for switching back to an expense
+    private String every = RepeatingExpense.MONTH;
     private String expenseId;
     private Expense existing;
     private RepeatingExpense repeat;   // null when this expense doesn't repeat
@@ -61,7 +64,7 @@ public class ExpenseEditorActivity extends AppCompatActivity {
 
     private EditText etAmount, etTitle, etNotes;
     private TextView tvSymbol, tvConverted;
-    private LinearLayout pills, dates;
+    private LinearLayout pills, dates, types, repeats;
     private GridLayout grid;
     private boolean largeText;
 
@@ -84,6 +87,8 @@ public class ExpenseEditorActivity extends AppCompatActivity {
         tvConverted = findViewById(R.id.tvConverted);
         pills = findViewById(R.id.currencies);
         dates = findViewById(R.id.dates);
+        types = findViewById(R.id.types);
+        repeats = findViewById(R.id.repeats);
         grid = findViewById(R.id.categories);
         swRepeat = findViewById(R.id.swRepeat);
         swRepeat.setOnCheckedChangeListener((b, on) -> renderRepeat());
@@ -92,6 +97,7 @@ public class ExpenseEditorActivity extends AppCompatActivity {
         if (largeText) {   // room for whole words
             grid.setColumnCount(2);
             dates.setOrientation(LinearLayout.VERTICAL);
+            repeats.setOrientation(LinearLayout.VERTICAL);
         }
 
         currency = main;
@@ -102,18 +108,21 @@ public class ExpenseEditorActivity extends AppCompatActivity {
             currency = state.getString("currency", currency);
             category = state.getString("category", category);
             date = state.getString("date", date);
+            income = state.getBoolean("income");
+            every = state.getString("every", every);
             currencies.add(currency);
         }
         expenseId = getIntent().getStringExtra(EXTRA_ID);
         View save = findViewById(R.id.btnSave);
         if (expenseId != null) {
-            ((TextView) findViewById(R.id.tvEditorTitle)).setText(R.string.edit_expense);
             ((MaterialButton) save).setText(R.string.save_changes);
             save.setEnabled(false);
             // Asked for first, so it's known by the time the expense arrives and Save is enabled.
             repo.loadRepeat(expenseId, r -> {
                 repeat = r;
-                if (state == null) swRepeat.setChecked(r != null);
+                if (state != null) return;
+                if (r != null) every = r.every;
+                swRepeat.setChecked(r != null);
             });
             repo.loadExpense(expenseId, e -> {
                 if (isFinishing() || isDestroyed()) return;
@@ -169,12 +178,15 @@ public class ExpenseEditorActivity extends AppCompatActivity {
         out.putString("currency", currency);
         out.putString("category", category);
         out.putString("date", date);
+        out.putBoolean("income", income);
+        out.putString("every", every);
     }
 
     private void fill(Expense e) {
         currency = Money.enteredCurrency(e, main);
         currencies.add(currency);
-        category = e.getCategory();
+        income = e.isIncome();
+        if (!income) category = e.getCategory();
         date = e.getDate();
         etAmount.setText(Money.plain(Money.enteredAmount(e)));
         etTitle.setText(e.getTitle());
@@ -184,6 +196,19 @@ public class ExpenseEditorActivity extends AppCompatActivity {
     // ── Rendering ──────────────────────────────────────────────────────────
 
     private void render() {
+        types.removeAllViews();
+        choice(types, !income, getString(R.string.expense), () -> { income = false; render(); });
+        choice(types, income, getString(R.string.income), () -> { income = true; render(); });
+        ((TextView) findViewById(R.id.tvEditorTitle)).setText(expenseId == null
+                ? (income ? R.string.add_income : R.string.add_expense)
+                : (income ? R.string.edit_income : R.string.edit_expense));
+        if (expenseId == null)
+            ((MaterialButton) findViewById(R.id.btnSave)).setText(income ? R.string.save_income : R.string.save_expense);
+        ((TextView) findViewById(R.id.tvTitleLabel)).setText(income ? R.string.income_from : R.string.what_for);
+        etTitle.setHint(income ? R.string.income_hint : R.string.what_hint);
+        findViewById(R.id.categoryHeader).setVisibility(income ? View.GONE : View.VISIBLE);
+        grid.setVisibility(income ? View.GONE : View.VISIBLE);
+
         pills.removeAllViews();
         for (String code : currencies) {
             pill(code.equals(currency), CurrencyConfig.symbol(code, main).trim() + " " + code,
@@ -219,9 +244,9 @@ public class ExpenseEditorActivity extends AppCompatActivity {
         dates.removeAllViews();
         String today = Dates.today(), yesterday = Dates.yesterday();
         boolean other = !date.equals(today) && !date.equals(yesterday);
-        dateButton(date.equals(today), getString(R.string.today), () -> { date = Dates.today(); render(); });
-        dateButton(date.equals(yesterday), getString(R.string.yesterday), () -> { date = Dates.yesterday(); render(); });
-        dateButton(other, other ? Dates.friendly(date) : getString(R.string.pick_date), this::pickDate);
+        choice(dates, date.equals(today), getString(R.string.today), () -> { date = Dates.today(); render(); });
+        choice(dates, date.equals(yesterday), getString(R.string.yesterday), () -> { date = Dates.yesterday(); render(); });
+        choice(dates, other, other ? Dates.friendly(date) : getString(R.string.pick_date), this::pickDate);
 
         tvSymbol.setText(CurrencyConfig.symbol(currency, main));
         renderConversion();
@@ -238,19 +263,20 @@ public class ExpenseEditorActivity extends AppCompatActivity {
         pills.addView(b);
     }
 
-    private void dateButton(boolean on, String label, Runnable tap) {
-        MaterialButton b = (MaterialButton) getLayoutInflater().inflate(R.layout.item_pill, dates, false);
+    /** One of a row of buttons; the rows stand upright when the phone's text is large. */
+    private void choice(LinearLayout row, boolean on, String label, Runnable tap) {
+        MaterialButton b = (MaterialButton) getLayoutInflater().inflate(R.layout.item_pill, row, false);
         b.setText(label);
         b.setCornerRadius(ExpenseAdapter.px(this, 13));
         b.setPadding(0, 0, 0, 0);
         paint(b, on, on ? R.color.blue_500 : R.color.soft, on ? R.color.on_action : R.color.text_primary);
-        LinearLayout.LayoutParams lp = largeText
+        LinearLayout.LayoutParams lp = row.getOrientation() == LinearLayout.VERTICAL
                 ? new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 : new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
         int m = ExpenseAdapter.px(this, 4);
         lp.setMargins(m, m, m, m);
         b.setOnClickListener(v -> tap.run());
-        dates.addView(b, lp);
+        row.addView(b, lp);
     }
 
     private void paint(MaterialButton b, boolean selected, int bg, int fg) {
@@ -275,7 +301,13 @@ public class ExpenseEditorActivity extends AppCompatActivity {
     private void renderRepeat() {
         TextView next = findViewById(R.id.tvRepeat);
         next.setVisibility(swRepeat.isChecked() ? View.VISIBLE : View.GONE);
-        if (swRepeat.isChecked()) next.setText("Next one: " + Dates.friendly(nextRepeat()));
+        repeats.setVisibility(next.getVisibility());
+        if (!swRepeat.isChecked()) return;
+        next.setText("Next one: " + Dates.friendly(nextRepeat()));
+        repeats.removeAllViews();
+        for (String e : new String[]{RepeatingExpense.WEEK, RepeatingExpense.TWO_WEEKS, RepeatingExpense.MONTH, RepeatingExpense.YEAR})
+            choice(repeats, e.equals(every), e.equals(RepeatingExpense.TWO_WEEKS) ? "2 weeks" : Schedule.label(e),
+                    () -> { every = e; renderRepeat(); });
     }
 
     private boolean dateChanged() { return existing == null || !date.equals(existing.getDate()); }
@@ -286,8 +318,8 @@ public class ExpenseEditorActivity extends AppCompatActivity {
     }
 
     private String nextRepeat() {
-        return repeat != null && !dateChanged() ? repeat.nextDate
-                : Schedule.firstRepeat(date, Dates.today(), repeatDay());
+        return repeat != null && !dateChanged() && every.equals(repeat.every) ? repeat.nextDate
+                : Schedule.firstRepeat(every, date, Dates.today(), repeatDay());
     }
 
     // ── Actions ────────────────────────────────────────────────────────────
@@ -318,14 +350,14 @@ public class ExpenseEditorActivity extends AppCompatActivity {
         double n = Money.parse(etAmount.getText().toString());
         String title = etTitle.getText().toString().trim();
         if (n <= 0) { complain("Enter an amount above zero", etAmount); return; }
-        if (title.isEmpty()) { complain("Say what the expense was for", etTitle); return; }
+        if (title.isEmpty()) { complain(income ? "Say where the income is from" : "Say what the expense was for", etTitle); return; }
         Money.Stored money = Money.resolve(n, currency, main, rates, existing);
         if (money == null) {
             complain("There's no exchange rate for " + currency + " yet. Connect to the internet and try again.", null);
             return;
         }
         Expense e = new Expense(existing != null ? existing.getId() : UUID.randomUUID().toString(),
-                "", title, 0, date, category, etNotes.getText().toString().trim(), false);
+                "", title, 0, date, income ? Expense.INCOME : category, etNotes.getText().toString().trim(), false);
         money.applyTo(e);
         if (!swRepeat.isChecked()) {
             if (repeat != null) repo.stopRepeat(repeat.id);
@@ -333,7 +365,8 @@ public class ExpenseEditorActivity extends AppCompatActivity {
             return;
         }
         RepeatingExpense r = new RepeatingExpense(RepeatingExpense.idFor(e.getId()), title, n, currency,
-                category, e.getNotes(), repeatDay(), nextRepeat());
+                e.getCategory(), e.getNotes(), repeatDay(), nextRepeat());
+        r.every = every;
         boolean differs = repeat != null && (dateChanged() || Math.abs(r.amount - repeat.amount) > 0.000001
                 || !r.title.equals(repeat.title) || !r.currency.equals(repeat.currency)
                 || !r.category.equals(repeat.category) || !r.notes.equals(repeat.notes));
@@ -341,11 +374,13 @@ public class ExpenseEditorActivity extends AppCompatActivity {
             repo.saveRepeat(r);
             finishSaving(e);
         } else if (!differs) {
+            if (!every.equals(repeat.every)) repo.saveRepeat(r);   // only affects future ones
             finishSaving(e);
         } else {
             new MaterialAlertDialogBuilder(this)
                     .setTitle("Change future ones too?")
-                    .setMessage(repeat.title + " repeats every month. Expenses already added won't change.")
+                    .setMessage(repeat.title + " repeats " + Schedule.label(repeat.every).toLowerCase(java.util.Locale.ROOT)
+                            + ". Ones already added won't change.")
                     .setNegativeButton("Only this one", (d, w) -> finishSaving(e))
                     .setPositiveButton("This and future", (d, w) -> { repo.saveRepeat(r); finishSaving(e); })
                     .show();
@@ -355,8 +390,8 @@ public class ExpenseEditorActivity extends AppCompatActivity {
     private void finishSaving(Expense e) {
         repo.save(e);
         // Opened from the widget: no app screen is waiting to show the result.
-        if (getCallingActivity() == null) Toast.makeText(this, R.string.expense_saved, Toast.LENGTH_SHORT).show();
-        setResult(RESULT_OK, new Intent().putExtra(EXTRA_MONTH, date.substring(0, 7)));
+        if (getCallingActivity() == null) Toast.makeText(this, income ? R.string.income_saved : R.string.expense_saved, Toast.LENGTH_SHORT).show();
+        setResult(RESULT_OK, new Intent().putExtra(EXTRA_MONTH, date.substring(0, 7)).putExtra(EXTRA_INCOME, income));
         finish();
     }
 

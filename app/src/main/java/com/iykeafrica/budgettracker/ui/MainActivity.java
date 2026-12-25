@@ -31,6 +31,7 @@ import com.iykeafrica.budgettracker.R;
 import com.iykeafrica.budgettracker.data.local.Expense;
 import com.iykeafrica.budgettracker.data.local.MonthlyBudget;
 import com.iykeafrica.budgettracker.data.local.RepeatingExpense;
+import com.iykeafrica.budgettracker.util.Comparison;
 import com.iykeafrica.budgettracker.util.CurrencyConfig;
 import com.iykeafrica.budgettracker.util.Dates;
 import com.iykeafrica.budgettracker.util.Money;
@@ -43,6 +44,7 @@ import com.iykeafrica.budgettracker.widget.BudgetWidget;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -64,7 +66,7 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
     private boolean         alertAfterSave;
     private List<MyCategory> shownCategories;
     private final Set<String> collapsed = new HashSet<>();
-    private final Set<String> repeating = new HashSet<>();
+    private final Map<String, String> repeating = new HashMap<>();   // id to how often
 
     private final ActivityResultLauncher<Intent> editor = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), r -> {
@@ -78,7 +80,7 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
                 String m = r.getData().getStringExtra(ExpenseEditorActivity.EXTRA_MONTH);
                 if (viewModel.getMonth().getValue() != null && !viewModel.getMonth().getValue().equals(m))
                     viewModel.setMonth(m);
-                alertAfterSave = true;
+                alertAfterSave = !r.getData().getBooleanExtra(ExpenseEditorActivity.EXTRA_INCOME, false);
             });
 
     @Override protected void onCreate(Bundle state) {
@@ -130,11 +132,12 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
             }
         });
 
+        viewModel.getMonthBefore().observe(this, x -> rebuild(false));
         viewModel.getPreviousBudget().observe(this, b -> renderReuse());
         viewModel.getLiveRates().observe(this, r -> addDueRepeats());
         viewModel.repository.getRepeating().observe(this, all -> {
             repeating.clear();
-            for (RepeatingExpense r : all) repeating.add(r.id);
+            for (RepeatingExpense r : all) repeating.put(r.id, Schedule.label(r.every));
             adapter.notifyDataSetChanged();
         });
 
@@ -207,11 +210,11 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
     private void addDueRepeats() {
         if (!prefs.isSetupDone()) return;
         viewModel.repository.addDueRepeats(viewModel.getRates(), n -> {
-            if (!isDestroyed()) message(n == 1 ? "1 repeating expense added" : n + " repeating expenses added").show();
+            if (!isDestroyed()) message(n == 1 ? "1 repeating item added" : n + " repeating items added").show();
         });
     }
 
-    @Override public boolean repeats(Expense e) { return repeating.contains(RepeatingExpense.idFor(e.getId())); }
+    @Override public String repeats(Expense e) { return repeating.get(RepeatingExpense.idFor(e.getId())); }
 
     @Override public void onBackup() {
         startActivity(new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_BACKUP, true));
@@ -249,14 +252,23 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
 
         List<Object> rows = new ArrayList<>();
         if (!all.isEmpty() && insights) {
-            rows.add(new ExpenseAdapter.Breakdown(slices(s), s.totalSpent, true));
+            if (s.income > 0) rows.add(new ExpenseAdapter.Flow(s.income, s.totalSpent));
+            String shown = viewModel.getMonth().getValue();
+            List<Expense> earlier = viewModel.getMonthBefore().getValue();
+            // Until the right month has loaded, its rows could still be from the one shown before.
+            Comparison c = shown == null || earlier == null || !isMonth(earlier, Dates.shiftMonth(shown, -1)) ? null
+                    : Comparison.of(shown, Dates.today(), all, earlier, this::inMain);
+            if (c != null) rows.add(new ExpenseAdapter.Compared(c, Dates.shiftMonth(shown, -1)));
+            if (s.totalSpent > 0) rows.add(new ExpenseAdapter.Breakdown(slices(s), s.totalSpent, true));
             Map<String, List<Expense>> groups = new LinkedHashMap<>();
             for (String key : sortedCategories(s)) groups.put(key, new ArrayList<>());
-            for (Expense e : all) groups.get(e.getCategory()).add(e);
+            if (s.income > 0) groups.put(Expense.INCOME, new ArrayList<>());
+            for (Expense e : all) if (groups.containsKey(e.getCategory())) groups.get(e.getCategory()).add(e);
             for (Map.Entry<String, List<Expense>> g : groups.entrySet()) {
                 boolean shut = collapsed.contains(g.getKey());
                 Double limit = s.budgetByCategory.get(g.getKey());
-                rows.add(new ExpenseAdapter.CategoryHeader(g.getKey(), s.spentByCategory.get(g.getKey()),
+                rows.add(new ExpenseAdapter.CategoryHeader(g.getKey(),
+                        g.getKey().equals(Expense.INCOME) ? s.income : s.spentByCategory.get(g.getKey()),
                         limit == null ? 0 : limit, shut));
                 if (!shut) rows.addAll(g.getValue());
             }
@@ -267,8 +279,9 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
                 rows.add(new ExpenseAdapter.BackupReminder(last == 0 ? "You haven't saved a backup yet. It protects your expenses if you lose this phone."
                         : "Your last backup was on " + Dates.friendly(Dates.of(last)) + "."));
             }
-            if (!searching) rows.add(new ExpenseAdapter.Breakdown(slices(s), s.totalSpent, false));
-            if (searchBar.getVisibility() != View.VISIBLE) rows.add(new ExpenseAdapter.ListHeader());
+            if (!searching && s.income > 0) rows.add(new ExpenseAdapter.Flow(s.income, s.totalSpent));
+            if (!searching && s.totalSpent > 0) rows.add(new ExpenseAdapter.Breakdown(slices(s), s.totalSpent, false));
+            if (searchBar.getVisibility() != View.VISIBLE) rows.add(new ExpenseAdapter.ListHeader(s.income > 0));
             String month = null;
             boolean allTime = viewModel.getMonth().getValue() == null;
             for (Expense e : all) {
@@ -290,6 +303,10 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
             ((TextView) findViewById(R.id.tvEmptySub)).setText(noMatch
                     ? "Try a different word" : "Tap + to add an expense");
         }
+    }
+
+    private static boolean isMonth(List<Expense> list, String month) {
+        return list.isEmpty() || (list.get(0).getDate() != null && list.get(0).getDate().startsWith(month));
     }
 
     private static List<String> sortedCategories(BudgetSummary s) {
@@ -317,7 +334,7 @@ public class MainActivity extends AppCompatActivity implements ExpenseAdapter.Ho
 
     @Override public void onDelete(Expense e) {
         viewModel.repository.delete(e);
-        message(e.getTitle() + (repeats(e) ? " deleted. It still repeats every month; stop it in Settings." : " deleted")).setDuration(6000)
+        message(e.getTitle() + (repeats(e) != null ? " deleted. It still repeats; you can stop it in Settings." : " deleted")).setDuration(6000)
                 .setAction("Undo", v -> viewModel.repository.undoDelete(e)).show();
     }
 
