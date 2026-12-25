@@ -14,8 +14,8 @@ android {
         applicationId = "com.iykeafrica.budgettracker"
         minSdk = 24
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.6"
+        versionCode = 10
+        versionName = "1.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -45,6 +45,7 @@ android {
 
 dependencies {
     implementation(libs.appcompat)
+    implementation(libs.biometric)   // app lock
     implementation(libs.material)
     implementation(libs.constraintlayout)
     implementation(libs.navigation.fragment)

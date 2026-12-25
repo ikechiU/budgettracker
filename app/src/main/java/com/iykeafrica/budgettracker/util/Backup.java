@@ -36,16 +36,20 @@ public final class Backup {
     }
 
     public static final class Repeat {
-        public String id, title, currency, category, notes, nextDate;
+        public String id, title, currency, category, notes, nextDate, every;   // every is absent before 1.7
         public double amount;
         public int day;
     }
 
     private static final String APP = "budget-tracker";
-    private static final int VERSION = 1;
+    /**
+     * 2 is used only for files with income or repeats that aren't monthly. Versions before 1.7
+     * would count that income as spending, so they ask for an update instead of opening it.
+     */
+    private static final int VERSION = 2;
 
     String app = APP;
-    int version = VERSION;
+    int version = 1;
     public String mainCurrency;
     public List<Item> expenses = new ArrayList<>();
     public List<Budget> budgets = new ArrayList<>();
@@ -64,11 +68,13 @@ public final class Backup {
             i.currency = e.getBaseCurrencyCode();
             i.amount = e.getAmount(); i.original = e.getOriginalAmount(); i.rate = e.getEntryRate();
             b.expenses.add(i);
+            if (e.isIncome()) b.version = VERSION;
         }
         for (RepeatingExpense r : repeating) {
             Repeat x = new Repeat();
             x.id = r.id; x.title = r.title; x.amount = r.amount; x.currency = r.currency;
-            x.category = r.category; x.notes = r.notes; x.day = r.dayOfMonth; x.nextDate = r.nextDate;
+            x.category = r.category; x.notes = r.notes; x.day = r.dayOfMonth; x.nextDate = r.nextDate; x.every = r.every;
+            if (!RepeatingExpense.MONTH.equals(r.every) || Expense.INCOME.equals(r.category)) b.version = VERSION;
             b.repeating.add(x);
         }
         for (MonthlyBudget m : totals) b.budgets.add(budget(m.getMonthYear(), null, m.getTotalBudget()));
@@ -107,6 +113,7 @@ public final class Backup {
         if (ok) for (Repeat r : b.repeating)
             ok &= r != null && r.id != null && !r.id.isEmpty() && good(r.amount)
                     && r.currency != null && r.currency.matches("[A-Z]{3}") && r.day >= 1 && r.day <= 31
+                    && (r.every == null || Schedule.isKnown(r.every))
                     && r.nextDate != null && r.nextDate.matches("\\d{4}-(0[1-9]|1[0-2])-\\d{2}");
         if (b.categories == null) b.categories = new ArrayList<>();
         if (ok) for (MyCategory c : b.categories) ok &= c != null && c.name != null && !c.name.trim().isEmpty();
@@ -150,6 +157,7 @@ public final class Backup {
         for (Repeat r : repeating) {
             RepeatingExpense x = new RepeatingExpense(r.id, r.title == null ? "" : r.title, r.amount, r.currency,
                     r.category == null ? "" : r.category, r.notes == null ? "" : r.notes, r.day, r.nextDate);
+            if (r.every != null) x.every = r.every;
             x.userId = userId;
             out.add(x);
         }
@@ -162,14 +170,15 @@ public final class Backup {
     public static String csv(List<Expense> expenses, String main) {
         // The first character tells Excel the file is UTF-8.
         StringBuilder s = new StringBuilder("\uFEFFDate,Description,Category,Amount (").append(main)
-                .append("),Entered amount,Entered currency,Note\r\n");
+                .append("),Entered amount,Entered currency,Note,Type\r\n");
         for (Expense e : expenses) {
             String category = e.getCategory() == null ? "" : e.getCategory().replaceFirst("^[^\\p{L}\\p{N}=+@-]+", "");
             s.append(cell(e.getDate())).append(',').append(cell(e.getTitle())).append(',')
                     .append(cell(category)).append(',').append(number(e.getAmount())).append(',')
                     .append(number(Money.enteredAmount(e))).append(',')
                     .append(cell(Money.enteredCurrency(e, main))).append(',')
-                    .append(cell(e.getNotes())).append("\r\n");
+                    .append(cell(e.getNotes())).append(',')
+                    .append(e.isIncome() ? "Income" : "Expense").append("\r\n");
         }
         return s.toString();
     }

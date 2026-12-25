@@ -1,16 +1,20 @@
 package com.iykeafrica.budgettracker.data.local;
 
 import androidx.annotation.NonNull;
+import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.Ignore;
 import androidx.room.PrimaryKey;
 
 /**
- * An expense that adds itself every month. The amount is kept as typed, in its own currency,
+ * An expense or income that adds itself every week, two weeks, month or year. The amount is kept as typed, in its own currency,
  * so changing the main currency doesn't affect it.
  */
 @Entity(tableName = "repeating_expenses")
 public class RepeatingExpense {
+
+    /** Values of {@link #every}. They are saved, so keep them. */
+    public static final String WEEK = "week", TWO_WEEKS = "2weeks", MONTH = "month", YEAR = "year";
 
     /** Same id as the expense it was made from; later ones are {@code id_yyyy-MM-dd}. */
     @PrimaryKey @NonNull public String id = "";
@@ -20,7 +24,8 @@ public class RepeatingExpense {
     public String currency;
     public String category;
     public String notes;
-    /** 1 to 31. Shorter months use their last day. */
+    @NonNull @ColumnInfo(defaultValue = MONTH) public String every = MONTH;
+    /** 1 to 31. Shorter months use their last day. Not used for weeks. */
     public int dayOfMonth;
     /** yyyy-MM-dd of the next one to add. */
     public String nextDate;

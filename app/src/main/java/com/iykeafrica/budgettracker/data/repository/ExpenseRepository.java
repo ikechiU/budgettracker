@@ -170,8 +170,8 @@ public class ExpenseRepository {
                     Money.Stored money = Money.resolve(r.amount, r.currency, prefs.getCurrencyCode(), rates, null);
                     if (money == null) continue;
                     String next = r.nextDate;
-                    for (String date : Schedule.due(r.nextDate, r.dayOfMonth, today)) {
-                        next = Schedule.nextMonthly(date, r.dayOfMonth);
+                    for (String date : Schedule.due(r.every, r.nextDate, r.dayOfMonth, today)) {
+                        next = Schedule.next(r.every, date, r.dayOfMonth);
                         // The id is built from the date, so the same one can never be added twice.
                         String id = r.id + "_" + date;
                         if (deleted.contains(id)) continue;
@@ -306,7 +306,8 @@ public class ExpenseRepository {
             String month = Dates.currentMonth(), code = prefs.getCurrencyCode();
             Map<String, Double> rates = ExchangeRateCache.saved(app);
             double spent = 0;
-            for (Expense e : expenseDao.getMonthNow(userId, month)) spent += Money.inMain(e, code, rates);
+            for (Expense e : expenseDao.getMonthNow(userId, month))
+                if (!e.isIncome()) spent += Money.inMain(e, code, rates);
             MonthlyBudget b = budgetDao.getMonthlyBudgetSync(userId, month);
             WidgetState s = new WidgetState(prefs.isSetupDone(), prefs.isWidgetHidden(),
                     CurrencyConfig.symbol(code, code), month, spent, b == null ? 0 : b.getTotalBudget(),

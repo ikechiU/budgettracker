@@ -4,6 +4,7 @@ import androidx.annotation.ColorRes;
 import androidx.annotation.DrawableRes;
 
 import com.iykeafrica.budgettracker.R;
+import com.iykeafrica.budgettracker.data.local.Expense;
 import com.iykeafrica.budgettracker.util.MyCategory;
 
 import java.util.ArrayList;
@@ -27,6 +28,9 @@ public final class Categories {
             FUN       = new Categories("🎮 Entertainment", "Fun", R.drawable.ic_cat_fun, R.color.cat_fun),
             SHOPPING  = new Categories("📦 Shopping", "Shopping", R.drawable.ic_cat_shopping, R.color.cat_shopping),
             OTHER     = new Categories("📝 Other", "Other", R.drawable.ic_cat_other, R.color.cat_other);
+
+    /** Kept apart from the rest: it isn't spending, so it can't be picked for an expense. */
+    static final Categories INCOME = new Categories(Expense.INCOME, "Income", R.drawable.ic_cat_income, R.color.cat_green);
 
     private static final Categories[] BUILT_IN = {FOOD, TRANSPORT, HOUSING, UTILITIES, HEALTH, FUN, SHOPPING, OTHER};
 
@@ -98,6 +102,7 @@ public final class Categories {
     }
 
     public static Categories of(String key) {
+        if (INCOME.key.equals(key)) return INCOME;
         for (Categories c : BUILT_IN) if (c.key.equals(key)) return c;
         for (MyCategory m : own) if (m.name.equals(key)) return from(m);
         return OTHER;
@@ -105,6 +110,7 @@ public final class Categories {
 
     /** Keeps the name of a category that came from an edited Google Sheet. */
     public static String labelOf(String key) {
+        if (INCOME.key.equals(key)) return INCOME.label;
         for (Categories c : BUILT_IN) if (c.key.equals(key)) return c.label;
         return key == null || key.isEmpty() ? OTHER.label : key;
     }
@@ -112,6 +118,7 @@ public final class Categories {
     /** Why a name can't be used, or null. {@code editing} is the category being renamed, if any. */
     static String nameProblem(String name, String editing) {
         if (name.isEmpty()) return "Give your category a name";
+        if (name.equalsIgnoreCase(INCOME.label) && !name.equals(editing)) return "To add income, choose Income when you tap +";
         for (Categories c : BUILT_IN)
             if (name.equalsIgnoreCase(c.label) || name.equalsIgnoreCase(c.key)) return "There’s already a " + c.label + " category";
         for (MyCategory m : own) {

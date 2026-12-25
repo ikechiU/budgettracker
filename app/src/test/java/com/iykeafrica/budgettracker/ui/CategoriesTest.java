@@ -41,6 +41,12 @@ public class CategoriesTest {
         assertEquals(R.drawable.ic_cat_tag, Categories.of("Odd").icon);
     }
 
+    @Test public void incomeIsNotASpendingCategory() {
+        assertFalse(Categories.keys().contains(Categories.INCOME.key));
+        assertEquals("Income", Categories.labelOf(Categories.INCOME.key));
+        assertNotNull(Categories.nameProblem("income", null));
+    }
+
     @Test public void namesMustBeNew() {
         assertNotNull(Categories.nameProblem("", null));
         assertNotNull(Categories.nameProblem("food", null));

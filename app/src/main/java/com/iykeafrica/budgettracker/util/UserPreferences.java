@@ -42,6 +42,7 @@ public class UserPreferences {
     private static final String KEY_REMIND_AFTER     = "backup_reminder_after";
     private static final String KEY_LAST_BACKUP      = "last_backup";
     private static final String KEY_MY_CATEGORIES    = "my_categories";
+    private static final String KEY_APP_LOCK         = "app_lock_on";
     private static final String KEY_WIDGET_HIDDEN    = "widget_amounts_hidden";
     private static final String KEY_SYNC_NOTICE      = "shared_sheet_notice";
 
@@ -158,6 +159,11 @@ public class UserPreferences {
 
     public boolean isWidgetHidden()         { return prefs.getBoolean(KEY_WIDGET_HIDDEN, false); }
     public void setWidgetHidden(boolean on) { prefs.edit().putBoolean(KEY_WIDGET_HIDDEN, on).apply(); }
+
+    // ── App lock ───────────────────────────────────────────────────────────
+
+    public boolean isAppLockOn()         { return prefs.getBoolean(KEY_APP_LOCK, false); }
+    public void setAppLockOn(boolean on) { prefs.edit().putBoolean(KEY_APP_LOCK, on).apply(); }
 
     // ── Backup reminder ────────────────────────────────────────────────────
 

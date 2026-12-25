@@ -42,6 +42,7 @@ import com.iykeafrica.budgettracker.util.Dates;
 import com.iykeafrica.budgettracker.util.ExchangeRateCache;
 import com.iykeafrica.budgettracker.util.Money;
 import com.iykeafrica.budgettracker.util.MyCategory;
+import com.iykeafrica.budgettracker.util.Schedule;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 import com.iykeafrica.budgettracker.widget.BudgetWidget;
 
@@ -169,6 +170,7 @@ public class SettingsActivity extends AppCompatActivity {
         MaterialSwitch hide = findViewById(R.id.swWidgetHidden);
         hide.setChecked(prefs.isWidgetHidden());
         hide.setOnCheckedChangeListener((b, on) -> { prefs.setWidgetHidden(on); BudgetWidget.refresh(this); });
+        showLock();
         showLastBackup();
         findViewById(R.id.btnBackup).setOnClickListener(v -> pick(saveBackup, "budget-backup-" + Dates.today() + ".json"));
         findViewById(R.id.btnExport).setOnClickListener(v -> pick(saveSheet, "expenses-" + Dates.today() + ".csv"));
@@ -260,6 +262,31 @@ public class SettingsActivity extends AppCompatActivity {
         btnAdd.setVisibility(watches.size() >= 3 ? View.GONE : View.VISIBLE);
     }
 
+    // ── App lock ───────────────────────────────────────────────────────────
+
+    private void showLock() {
+        MaterialSwitch lock = findViewById(R.id.swLock);
+        lock.setOnCheckedChangeListener(null);
+        lock.setChecked(prefs.isAppLockOn());
+        lock.setOnCheckedChangeListener((b, on) -> {
+            if (!on) { setLock(false); return; }
+            if (!AppLock.phoneHasLock(this)) {
+                showLock();
+                say("Set up a screen lock in your phone’s settings first. The app uses the same one.");
+                return;
+            }
+            // Turned on only once it has worked, so nobody gets locked out.
+            AppLock.ask(this, R.string.lock_confirm, () -> setLock(true), this::showLock);
+        });
+    }
+
+    private void setLock(boolean on) {
+        AppLock.unlock();
+        prefs.setAppLockOn(on);
+        AppLock.hideFromRecents(this);
+        showLock();
+    }
+
     // ── Backup ─────────────────────────────────────────────────────────────
 
     private static final int MAX_BACKUP_BYTES = 20_000_000;
@@ -342,12 +369,12 @@ public class SettingsActivity extends AppCompatActivity {
                 ((TextView) row.findViewById(R.id.tvRepeatTitle)).setText(r.title);
                 ((TextView) row.findViewById(R.id.tvRepeatSub)).setText(
                         Money.format(CurrencyConfig.symbol(r.currency, prefs.getCurrencyCode()), r.amount)
-                                + " · Next: " + Dates.friendly(r.nextDate));
+                                + " · " + Schedule.label(r.every) + " · Next: " + Dates.friendly(r.nextDate));
                 View stop = row.findViewById(R.id.btnStopRepeat);
                 stop.setContentDescription("Stop repeating " + r.title);
                 stop.setOnClickListener(v -> new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                         .setTitle("Stop repeating " + r.title + "?")
-                        .setMessage("No more will be added. Expenses you already have stay.")
+                        .setMessage("No more will be added. Ones you already have stay.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton(R.string.stop, (d, w) -> repo.stopRepeat(r.id))
                         .show());
@@ -401,7 +428,7 @@ public class SettingsActivity extends AppCompatActivity {
                 .show();
     }
 
-    private static String count(int n) { return n + (n == 1 ? " expense" : " expenses"); }
+    private static String count(int n) { return n + (n == 1 ? " entry" : " entries"); }
 
     private void say(String text) {
         if (isDestroyed()) return;

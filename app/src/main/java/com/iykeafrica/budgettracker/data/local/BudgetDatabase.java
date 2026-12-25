@@ -11,7 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 
 @Database(
     entities = {Expense.class, MonthlyBudget.class, CategoryBudget.class, RepeatingExpense.class},
-    version  = 9,
+    version  = 10,
     exportSchema = false
 )
 public abstract class BudgetDatabase extends RoomDatabase {
@@ -72,6 +72,13 @@ public abstract class BudgetDatabase extends RoomDatabase {
         }
     };
 
+    static final Migration MIGRATION_9_10 = new Migration(9, 10) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE repeating_expenses ADD COLUMN every TEXT NOT NULL DEFAULT 'month'");
+        }
+    };
+
     static final Migration MIGRATION_2_3 = new Migration(2, 3) {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase db) {
@@ -98,7 +105,7 @@ public abstract class BudgetDatabase extends RoomDatabase {
     static BudgetDatabase open(Context context, String name) {
         return Room.databaseBuilder(context.getApplicationContext(), BudgetDatabase.class, name)
                 .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
-                        MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                        MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .build();
     }
 

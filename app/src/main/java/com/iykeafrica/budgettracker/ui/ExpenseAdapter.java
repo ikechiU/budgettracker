@@ -2,6 +2,7 @@ package com.iykeafrica.budgettracker.ui;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -21,6 +22,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.iykeafrica.budgettracker.R;
 import com.iykeafrica.budgettracker.data.local.Expense;
+import com.iykeafrica.budgettracker.util.Comparison;
 import com.iykeafrica.budgettracker.util.CurrencyConfig;
 import com.iykeafrica.budgettracker.util.Dates;
 import com.iykeafrica.budgettracker.util.Money;
@@ -39,7 +41,8 @@ public class ExpenseAdapter extends ListAdapter<Object, RecyclerView.ViewHolder>
         double inMain(Expense e);
         String mainCode();
         boolean syncOn();
-        boolean repeats(Expense e);
+        /** "Monthly", or null when it doesn't repeat. */
+        String repeats(Expense e);
         void onBackup();
         void onBackupLater();
     }
@@ -52,7 +55,22 @@ public class ExpenseAdapter extends ListAdapter<Object, RecyclerView.ViewHolder>
         }
     }
 
-    public static final class ListHeader { }
+    public static final class ListHeader {
+        final boolean income;   // the list has income as well
+        ListHeader(boolean income) { this.income = income; }
+    }
+
+    /** Income, spending and what's left of it. */
+    public static final class Flow {
+        final double in, out;
+        Flow(double in, double out) { this.in = in; this.out = out; }
+    }
+
+    /** This month's spending against the one before. */
+    public static final class Compared {
+        final Comparison c; final String before;   // "2026-11"
+        Compared(Comparison c, String before) { this.c = c; this.before = before; }
+    }
 
     /** Card asking for a backup. */
     public static final class BackupReminder {
@@ -77,12 +95,14 @@ public class ExpenseAdapter extends ListAdapter<Object, RecyclerView.ViewHolder>
             if (a instanceof Expense) return ((Expense) a).getId().equals(((Expense) b).getId());
             if (a instanceof CategoryHeader) return Objects.equals(((CategoryHeader) a).key, ((CategoryHeader) b).key);
             if (a instanceof Breakdown) return ((Breakdown) a).donut == ((Breakdown) b).donut;
-            return a instanceof ListHeader || a instanceof BackupReminder || a.equals(b);
+            return a instanceof ListHeader || a instanceof BackupReminder || a instanceof Flow
+                    || a instanceof Compared || a.equals(b);
         }
         @Override public boolean areContentsTheSame(@NonNull Object a, @NonNull Object b) {
             if (a instanceof Expense) return ((Expense) a).sameContent((Expense) b)
                     && ((Expense) a).isSynced() == ((Expense) b).isSynced();
-            return a instanceof ListHeader || a instanceof String;
+            if (a instanceof ListHeader) return ((ListHeader) a).income == ((ListHeader) b).income;
+            return a instanceof String;
         }
     };
 
@@ -92,6 +112,7 @@ public class ExpenseAdapter extends ListAdapter<Object, RecyclerView.ViewHolder>
         if (o instanceof CategoryHeader) return R.layout.item_category_header;
         if (o instanceof BackupReminder) return R.layout.item_backup_reminder;
         if (o instanceof ListHeader)     return R.layout.item_list_header;
+        if (o instanceof Flow || o instanceof Compared) return R.layout.item_summary_card;
         if (o instanceof Breakdown)
             return ((Breakdown) o).donut ? R.layout.item_chart_header : R.layout.item_breakdown;
         return R.layout.item_month_header;
@@ -113,13 +134,83 @@ public class ExpenseAdapter extends ListAdapter<Object, RecyclerView.ViewHolder>
             v.findViewById(R.id.btnBackupNow).setOnClickListener(x -> host.onBackup());
             v.findViewById(R.id.btnRemindLater).setOnClickListener(x -> host.onBackupLater());
         }
-        else if (o instanceof ListHeader)     v.findViewById(R.id.btnSearch).setOnClickListener(x -> host.onSearch());
+        else if (o instanceof ListHeader) {
+            ((TextView) v.findViewById(R.id.tvListHeader))
+                    .setText(((ListHeader) o).income ? R.string.expenses_and_income : R.string.expenses);
+            v.findViewById(R.id.btnSearch).setOnClickListener(x -> host.onSearch());
+        }
+        else if (o instanceof Flow)           bindFlow(v, (Flow) o);
+        else if (o instanceof Compared)       bindCompared(v, (Compared) o);
         else if (o instanceof Breakdown)      bindBreakdown(v, (Breakdown) o);
         else                                  ((TextView) v.findViewById(R.id.tvMonthLabel)).setText((String) o);
     }
 
     private String money(double amount) {
         return Money.format(CurrencyConfig.symbol(host.mainCode(), host.mainCode()), amount);
+    }
+
+    /** Clears a summary card down to its title. */
+    private static LinearLayout card(View v, String title) {
+        ((TextView) v.findViewById(R.id.tvCardTitle)).setText(title);
+        LinearLayout rows = v.findViewById(R.id.cardRows);
+        rows.removeViews(1, rows.getChildCount() - 1);
+        return rows;
+    }
+
+    private static void amountRow(LinearLayout rows, View label, String amount, int color) {
+        Context c = rows.getContext();
+        LinearLayout row = row(c);
+        row.addView(label);
+        TextView t = text(c, amount);
+        t.setTypeface(null, Typeface.BOLD);
+        t.setTextColor(ContextCompat.getColor(c, color));
+        row.addView(t);
+        rows.addView(row);
+    }
+
+    private static TextView label(Context c, String s) {
+        TextView t = text(c, s);
+        t.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        return t;
+    }
+
+    private void bindFlow(View v, Flow f) {
+        Context c = v.getContext();
+        LinearLayout rows = card(v, c.getString(R.string.money_in_out));
+        double kept = f.in - f.out;
+        amountRow(rows, label(c, "Income"), "+" + money(f.in), R.color.ok);
+        amountRow(rows, label(c, "Spent"), money(f.out), R.color.text_primary);
+        amountRow(rows, label(c, kept < -0.005 ? "Spent more than you earned by" : "Income left"),
+                money(Math.abs(kept)), kept < -0.005 ? R.color.warn : R.color.text_primary);
+    }
+
+    private void bindCompared(View v, Compared x) {
+        Context c = v.getContext();
+        String month = Dates.monthName(x.before);
+        LinearLayout rows = card(v, "Compared with " + month);
+        TextView head = text(c, change(x.c.now - x.c.before));
+        head.setTextSize(22);
+        head.setTypeface(null, Typeface.BOLD);
+        head.setTextColor(ContextCompat.getColor(c, changeColor(x.c.now - x.c.before)));
+        rows.addView(head);
+        TextView detail = text(c, x.c.upToDay > 0
+                ? "You’ve spent " + money(x.c.now) + ". By day " + x.c.upToDay + " of " + month + " it was " + money(x.c.before) + "."
+                : "You spent " + money(x.c.now) + ". In " + month + " it was " + money(x.c.before) + ".");
+        detail.setPadding(0, 0, 0, px(c, 6));
+        rows.addView(detail);
+        for (Comparison.Change d : x.c.changes) {
+            DonutChartView.Slice s = new DonutChartView.Slice(Categories.labelOf(d.category), 0,
+                    ContextCompat.getColor(c, Categories.of(d.category).color));
+            amountRow(rows, legendItem(c, s, s.label), change(d.by), changeColor(d.by));
+        }
+    }
+
+    private String change(double by) {
+        return Math.abs(by) < 0.005 ? "About the same" : money(Math.abs(by)) + (by > 0 ? " more" : " less");
+    }
+
+    private static int changeColor(double by) {
+        return Math.abs(by) < 0.005 ? R.color.text_primary : by > 0 ? R.color.warn : R.color.ok;
     }
 
     private void bindBreakdown(View v, Breakdown b) {
@@ -224,13 +315,14 @@ public class ExpenseAdapter extends ListAdapter<Object, RecyclerView.ViewHolder>
             title.setText(e.getTitle());
 
             String s = Categories.labelOf(e.getCategory()) + " · " + Dates.friendly(e.getDate());
-            if (host.repeats(e)) s += " · Monthly";
+            if (host.repeats(e) != null) s += " · " + host.repeats(e);
             if (!e.getNotes().isEmpty()) s += " · " + e.getNotes().replace('\n', ' ');
             if (host.syncOn() && !e.isSynced()) s += " · Not synced yet";
             sub.setText(s);
 
             String main = host.mainCode(), cur = Money.enteredCurrency(e, main);
-            amount.setText(Money.format(CurrencyConfig.symbol(main, main), host.inMain(e)));
+            amount.setText((e.isIncome() ? "+" : "") + Money.format(CurrencyConfig.symbol(main, main), host.inMain(e)));
+            amount.setTextColor(ContextCompat.getColor(c, e.isIncome() ? R.color.ok : R.color.text_primary));
             boolean foreign = !cur.equals(main);
             original.setVisibility(foreign ? View.VISIBLE : View.GONE);
             if (foreign) original.setText(Money.format(CurrencyConfig.symbol(cur, main), Money.enteredAmount(e)));
