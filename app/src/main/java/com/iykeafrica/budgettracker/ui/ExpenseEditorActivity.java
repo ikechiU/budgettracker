@@ -37,6 +37,7 @@ import com.iykeafrica.budgettracker.util.UserPreferences;
 
 import java.util.Calendar;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
 import java.util.UUID;
@@ -139,6 +140,16 @@ public class ExpenseEditorActivity extends AppCompatActivity {
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { renderConversion(); }
             @Override public void afterTextChanged(Editable s) { }
         });
+        findViewById(R.id.btnNewCategory).setOnClickListener(v ->
+                CategoryDialog.show(this, null, name -> {
+                    category = name;
+                    render();
+                    // Moves here from the amount, so the keyboard doesn't return and cover the new one.
+                    View added = grid.getChildAt(Categories.keys().indexOf(name));
+                    if (added == null) return;
+                    added.setFocusableInTouchMode(true);
+                    added.requestFocus();
+                }));
         findViewById(R.id.btnClose).setOnClickListener(v -> finish());
         save.setOnClickListener(v -> save());
         // Restores the listener if the picker was open while the screen rotated.
@@ -185,7 +196,11 @@ public class ExpenseEditorActivity extends AppCompatActivity {
         }).show());
 
         grid.removeAllViews();
-        for (Categories c : Categories.values()) {
+        List<Categories> shown = Categories.all();
+        // An old expense keeps a category that has since been removed, so show it as chosen.
+        Categories now = Categories.of(category);
+        if (now.key.equals(category) && !Categories.keys().contains(category)) shown.add(now);
+        for (Categories c : shown) {
             MaterialButton b = (MaterialButton) getLayoutInflater().inflate(R.layout.item_category_button, grid, false);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(
                     GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f));
@@ -193,6 +208,7 @@ public class ExpenseEditorActivity extends AppCompatActivity {
             int m = ExpenseAdapter.px(this, 4);
             lp.setMargins(m, m, m, m);
             b.setText(c.label);
+            if (c.label.length() > 10) { b.setMaxLines(2); b.setTextSize(11); }
             b.setIconResource(c.icon);
             boolean on = c.key.equals(category);
             paint(b, on, on ? c.color : R.color.soft, on ? R.color.on_category : R.color.text_primary);

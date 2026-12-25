@@ -50,6 +50,7 @@ public final class Backup {
     public List<Item> expenses = new ArrayList<>();
     public List<Budget> budgets = new ArrayList<>();
     public List<Repeat> repeating = new ArrayList<>();   // absent in files from 1.3
+    public List<MyCategory> categories = new ArrayList<>();   // absent in files before 1.6
 
     public static Backup of(String mainCurrency, List<Expense> expenses,
                             List<MonthlyBudget> totals, List<CategoryBudget> limits,
@@ -107,6 +108,8 @@ public final class Backup {
             ok &= r != null && r.id != null && !r.id.isEmpty() && good(r.amount)
                     && r.currency != null && r.currency.matches("[A-Z]{3}") && r.day >= 1 && r.day <= 31
                     && r.nextDate != null && r.nextDate.matches("\\d{4}-(0[1-9]|1[0-2])-\\d{2}");
+        if (b.categories == null) b.categories = new ArrayList<>();
+        if (ok) for (MyCategory c : b.categories) ok &= c != null && c.name != null && !c.name.trim().isEmpty();
         if (!ok) throw new BadFileException("This backup file is damaged, so nothing was restored.");
         return b;
     }
@@ -129,6 +132,17 @@ public final class Backup {
             out.add(e);
         }
         return out;
+    }
+
+    /** Adds the backup's categories that aren't in {@code mine} yet. True if there were any. */
+    public boolean addMissingTo(List<MyCategory> mine) {
+        int before = mine.size();
+        for (MyCategory c : categories) {
+            boolean have = false;
+            for (MyCategory m : mine) have |= m.name.equals(c.name);
+            if (!have) mine.add(c);
+        }
+        return mine.size() > before;
     }
 
     public List<RepeatingExpense> toRepeating(String userId) {

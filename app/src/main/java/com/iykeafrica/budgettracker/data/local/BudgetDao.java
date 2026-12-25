@@ -47,6 +47,11 @@ public interface BudgetDao {
     @Query("SELECT * FROM category_budgets ORDER BY monthYear")
     List<CategoryBudget> getAllCategoryNow();
 
+    /** The row id contains the category, so it changes too. */
+    @Query("UPDATE OR REPLACE category_budgets SET category = :to, id = userId || '_' || monthYear || '_' || :to " +
+           "WHERE category = :from")
+    void renameCategory(String from, String to);
+
     @Query("UPDATE monthly_budgets SET totalBudget = totalBudget * :factor")
     void scaleMonthlyBudgets(double factor);
 

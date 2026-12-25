@@ -28,6 +28,9 @@ public interface RepeatingDao {
     @Query("SELECT * FROM repeating_expenses WHERE nextDate <= :today")
     List<RepeatingExpense> getDue(String today);
 
+    @Query("UPDATE repeating_expenses SET category = :to WHERE category = :from")
+    void renameCategory(String from, String to);
+
     @Query("UPDATE repeating_expenses SET nextDate = :nextDate WHERE id = :id")
     void setNextDate(String id, String nextDate);
 

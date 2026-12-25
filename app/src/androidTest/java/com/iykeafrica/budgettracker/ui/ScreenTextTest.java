@@ -26,6 +26,7 @@ import com.iykeafrica.budgettracker.data.local.Expense;
 import com.iykeafrica.budgettracker.data.local.MonthlyBudget;
 import com.iykeafrica.budgettracker.data.local.RepeatingExpense;
 import com.iykeafrica.budgettracker.util.Dates;
+import com.iykeafrica.budgettracker.util.MyCategory;
 import com.iykeafrica.budgettracker.util.UserPreferences;
 
 import org.junit.After;
@@ -81,6 +82,7 @@ public class ScreenTextTest {
                 .putInt("sync_mode", UserPreferences.SYNC_LOCAL).commit();
         prefs.saveDarkMode(mode);
         prefs.saveRatesJson("{\"USD\":1,\"CAD\":1.4,\"NGN\":1500}", System.currentTimeMillis());   // no network needed
+        Categories.setOwn(Collections.emptyList());
         BudgetDatabase db = BudgetDatabase.getInstance(app);
         db.clearAllTables();
     }
@@ -161,6 +163,52 @@ public class ScreenTextTest {
         screen = ActivityScenario.launch(new Intent(app, ExpenseEditorActivity.class).putExtra(ExpenseEditorActivity.EXTRA_ID, "food"));
         waitFor("Delete");
         check("edit expense");
+    }
+
+    @Test public void ownCategoryCanBeAddedAndChosen() {
+        setUpDone();
+        open(ExpenseEditorActivity.class);
+        waitFor("New category");
+        click(R.id.btnNewCategory);
+        waitFor("Colour");
+        check("new category");
+        click("Save");
+        waitForPart("Give your category a name");
+        check("new category without a name");
+        device.runOnMainSync(() -> ((EditText) top().findViewById(R.id.etCategoryName)).setText("Music lessons"));
+        click("Save");
+        waitFor("Music lessons");
+        waitFor("Save expense");
+        check("add expense with an own category");
+    }
+
+    @Test public void ownCategoriesEverywhere() {
+        MyCategory gym = new MyCategory("Gym", "star", "pink");
+        gym.hidden = true;
+        List<MyCategory> own = Arrays.asList(new MyCategory("Pets", "paw", "green"),
+                new MyCategory("Childrens school", "book", "sky"), gym);
+        new UserPreferences(app).saveMyCategories(own);
+        Categories.setOwn(own);
+        addExpenses();
+        BudgetDatabase.getInstance(app).expenseDao().insertMissing(Arrays.asList(
+                new Expense("p", id(), "Vet", 80, Dates.today(), "Pets", "", false),
+                new Expense("s", id(), "Uniform", 60, Dates.today(), "Childrens school", "", false)));
+        open(SettingsActivity.class);
+        waitFor("Childrens school");
+        check("settings with own categories");
+        click("Remove");
+        waitFor("Remove Pets?");
+        check("remove a category");
+        screen.close();
+        open(MainActivity.class);
+        waitFor("$1,500 budget");
+        check("home with own categories");
+        click(R.id.navInsights);
+        waitFor("Spending Breakdown");
+        check("insights with own categories");
+        click(R.id.navBudget);
+        waitFor("Childrens school");
+        check("budget with own categories");
     }
 
     @Test public void deletedMessage() {
